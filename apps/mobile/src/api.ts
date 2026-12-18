@@ -1,0 +1,51 @@
+import Constants from "expo-constants";
+
+const API_URL: string = (Constants.expoConfig?.extra as { apiUrl?: string } | undefined)?.apiUrl ?? "http://localhost:4000";
+
+export interface LatLng {
+  lat: number;
+  lng: number;
+}
+
+export interface Zone {
+  id: string;
+  name: string;
+  polygon: LatLng[];
+  dangerLevel: 0 | 1 | 2 | 3 | 4;
+  score: number;
+  incidentCount: number;
+  label: string;
+}
+
+export interface Route {
+  segmentIds: string[];
+  lengthMeters: number;
+  safetyScore: number;
+  positions: LatLng[];
+}
+
+export interface Plan {
+  id: string;
+  name: string;
+  priceCentsPerMonth: number;
+  features: string[];
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+  });
+  if (!res.ok) throw new Error(`Erreur ${res.status} sur ${path}`);
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  zones: () => call<Zone[]>("/zones"),
+  route: (from: string, to: string, night: boolean) =>
+    call<Route>(`/route?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&night=${night}`),
+  report: (body: { position: LatLng; category: string; severity: number }) =>
+    call("/incidents", { method: "POST", body: JSON.stringify(body) }),
+  sos: (userId: string) => call<{ id: string; status: string }>("/alerts", { method: "POST", body: JSON.stringify({ userId }) }),
+  plans: () => call<Plan[]>("/plans"),
+};

@@ -1,0 +1,29 @@
+# Feuille de route
+
+## v0.1 Prototype (fait)
+- [x] Score de danger par zone
+- [x] Itinéraire sûr (rues fréquentées, caméras, éclairage)
+- [x] API : zones, signalements, itinéraires, alertes, récompenses
+- [x] App mobile : carte, signalement, SOS, abonnements
+- [x] Tests automatiques et intégration continue
+
+## v0.2 Données réelles
+- [ ] Base PostgreSQL + PostGIS
+- [ ] Import OpenStreetMap (rues, éclairage, caméras) pour une première ville
+- [ ] Import des données ouvertes de délinquance
+- [ ] Itinéraire entre deux adresses (géocodage)
+
+## v0.3 Comptes et SOS réel
+- [ ] Inscription / connexion
+- [ ] Contacts de confiance et partage de trajet en direct
+- [ ] Notifications push aux Gardiens dans un rayon donné
+- [ ] Vérification d'identité des Gardiens
+
+## v0.4 Abonnement et récompenses
+- [ ] Paiement de l'abonnement (Stripe Billing, Apple / Google in-app)
+- [ ] Fonds de récompenses et versements aux Gardiens (Stripe Connect)
+- [ ] Espace modération : vérification des plaintes et des issues d'enquête
+
+## v1.0 Lancement
+- [ ] Revue juridique (RGPD, conditions d'utilisation, statut des Gardiens)
+- [ ] Publication App Store et Google Play

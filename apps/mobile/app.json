@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Sheapherd",
+    "slug": "sheapherd",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "app.sheapherd",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Sheapherd utilise ta position pour afficher les zones à risque autour de toi et calculer un itinéraire sûr."
+      }
+    },
+    "android": {
+      "package": "app.sheapherd",
+      "permissions": ["ACCESS_FINE_LOCATION"]
+    },
+    "extra": {
+      "apiUrl": "http://localhost:4000"
+    }
+  }
+}
