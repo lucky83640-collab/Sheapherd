@@ -2,7 +2,7 @@ import cors from "cors";
 import express, { type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { DANGER_LABELS, SUBSCRIPTION_PLANS, evaluateClaim, safestRoute, zoneAt } from "@sheapherd/core";
+import { DANGER_LABELS, SUBSCRIPTION_PLANS, evaluateClaim, planRoutes, safestRoute, zoneAt } from "@sheapherd/core";
 import { Store } from "./store.js";
 
 const latLng = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
@@ -23,6 +23,16 @@ const bboxInput = z
     east: z.coerce.number().min(-180).max(180),
   })
   .refine((b) => b.north > b.south && b.east > b.west, "rectangle invalide");
+
+/** « lat,lng » → { lat, lng } */
+const latLngParam = z
+  .string()
+  .transform((s) => s.split(",").map(Number))
+  .pipe(z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)]))
+  .transform(([lat, lng]) => ({ lat, lng }));
+
+/** Distance maximale entre le point demandé et la rue la plus proche. */
+const MAX_SNAP_METERS = 300;
 
 const claimInput = z.object({
   guardianId: z.string().min(1),
@@ -89,6 +99,27 @@ export function createApp(store = new Store()) {
     if (!route) return res.status(404).json({ error: "Aucun itinéraire trouvé" });
     const positions = route.nodeIds.map((id) => store.graph.nodes.find((n) => n.id === id)!.position);
     res.json({ ...route, positions });
+  });
+
+  // Itinéraires piétons sur le vrai réseau de rues (OpenStreetMap) : rapide, équilibré, recommandé
+  app.get("/itineraires", (req, res) => {
+    const streets = store.streets;
+    if (!streets) return res.status(503).json({ error: "Réseau de rues non importé" });
+    const from = latLngParam.safeParse(req.query.from);
+    const to = latLngParam.safeParse(req.query.to);
+    if (!from.success || !to.success) return res.status(400).json({ error: "from et to requis au format lat,lng" });
+    const a = streets.nearest(from.data);
+    const b = streets.nearest(to.data);
+    if (a.distance > MAX_SNAP_METERS) return res.status(422).json({ error: "Départ trop loin d'une rue de Marseille" });
+    if (b.distance > MAX_SNAP_METERS) return res.status(422).json({ error: "Arrivée trop loin d'une rue de Marseille" });
+    const night = req.query.night === "true";
+    const routes = planRoutes(streets.graph, from.data, to.data, night, (_g, p) => streets.nearest(p));
+    if (routes.length === 0) return res.status(404).json({ error: "Aucun itinéraire trouvé" });
+    res.json({
+      night,
+      attribution: streets.attribution,
+      routes: routes.map(({ edges: _edges, ...r }) => r),
+    });
   });
 
   app.get("/graph", (_req, res) => res.json(store.graph));

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Switch, Text, View } from "react-native";
-import MapView, { Polygon, Polyline, type Region } from "react-native-maps";
-import { api, type Route, type VigilanceCell, type VigilanceResponse } from "../api";
+import MapView, { Marker, Polygon, Polyline, type LatLng as MapLatLng, type Region } from "react-native-maps";
+import { api, type ItinerariesResponse, type LatLng, type VigilanceCell, type VigilanceResponse } from "../api";
+import { ROUTE_COLORS, RoutePanel } from "../components/RoutePanel";
 import { UserLocationMarker } from "../components/UserLocationMarker";
 import { pointInPolygon } from "../geo";
 import { useUserLocation } from "../location/useUserLocation";
@@ -27,7 +28,12 @@ export function MapScreen() {
   const [vigilance, setVigilance] = useState<VigilanceResponse | null>(null);
   const [selected, setSelected] = useState<VigilanceCell | null>(null);
   const [region, setRegion] = useState<Region>(DEFAULT_REGION);
-  const [route, setRoute] = useState<Route | null>(null);
+  const [destination, setDestination] = useState<LatLng | null>(null);
+  const [itineraries, setItineraries] = useState<ItinerariesResponse | null>(null);
+  const [selectedRoute, setSelectedRoute] = useState(0);
+  const [routing, setRouting] = useState(false);
+  /** Départ utilisé quand la position n'est pas disponible : centre de la carte au moment de l'appui long. */
+  const [fallbackOrigin, setFallbackOrigin] = useState<LatLng | null>(null);
   const [night, setNight] = useState(new Date().getHours() >= 20 || new Date().getHours() < 7);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -96,10 +102,53 @@ export function MapScreen() {
     }
   };
 
-  // Démo : itinéraire entre deux points du graphe d'exemple.
-  const findRoute = () => {
-    api.route("n1", "n4", night).then(setRoute).catch((e: Error) => setError(e.message));
+  // Appui long sur la carte : destination. Départ : ma position, sinon le centre de la carte.
+  const onLongPress = (coordinate: MapLatLng) => {
+    setSelected(null);
+    setDestination({ lat: coordinate.latitude, lng: coordinate.longitude });
+    setFallbackOrigin({ lat: region.latitude, lng: region.longitude });
   };
+
+  const origin: LatLng | null = position ? { lat: position.lat, lng: position.lng } : fallbackOrigin;
+  // Le départ n'est recalculé que si l'on s'est déplacé d'environ 50 m, pas à chaque position GPS.
+  const originKey = origin ? `${origin.lat.toFixed(3)},${origin.lng.toFixed(3)}` : null;
+
+  useEffect(() => {
+    if (!destination || !origin) return;
+    let cancelled = false;
+    setRouting(true);
+    api
+      .itineraries(origin, destination, night)
+      .then((r) => {
+        if (cancelled) return;
+        setItineraries(r);
+        // Sélectionne d'office le tracé recommandé.
+        setSelectedRoute(Math.max(0, r.routes.findIndex((x) => x.profiles.includes("recommande"))));
+        setError(null);
+        setFollow("off");
+        mapRef.current?.fitToCoordinates(
+          r.routes.flatMap((x) => x.positions.map(toCoord)),
+          { edgePadding: { top: 80, right: 40, bottom: 320, left: 40 }, animated: true },
+        );
+      })
+      .catch((e: Error) => {
+        if (cancelled) return;
+        setItineraries(null);
+        setError(e.message);
+      })
+      .finally(() => !cancelled && setRouting(false));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [destination, originKey, night]);
+
+  const clearRoute = () => {
+    setDestination(null);
+    setItineraries(null);
+  };
+  const routes = itineraries?.routes ?? [];
+  const activeRoute = routes[selectedRoute];
 
   return (
     <View style={styles.root}>
@@ -112,6 +161,7 @@ export function MapScreen() {
         onPanDrag={() => setFollow("off")}
         onRegionChangeComplete={setRegion}
         onPress={() => setSelected(null)}
+        onLongPress={(e) => onLongPress(e.nativeEvent.coordinate)}
       >
         {cells
           .filter((c) => c.level > 0)
@@ -126,7 +176,37 @@ export function MapScreen() {
               onPress={() => setSelected(c)}
             />
           ))}
-        {route && <Polyline coordinates={route.positions.map(toCoord)} strokeColor={colors.primary} strokeWidth={5} />}
+        {routes.map((r, i) =>
+          i === selectedRoute ? null : (
+            <Polyline
+              key={r.profile}
+              coordinates={r.positions.map(toCoord)}
+              strokeColor="rgba(107,107,118,0.55)"
+              strokeWidth={4}
+              tappable
+              onPress={() => setSelectedRoute(i)}
+              zIndex={2}
+            />
+          ),
+        )}
+        {activeRoute && (
+          <Polyline
+            coordinates={activeRoute.positions.map(toCoord)}
+            strokeColor={ROUTE_COLORS[activeRoute.profile]}
+            strokeWidth={6}
+            zIndex={3}
+          />
+        )}
+        {activeRoute?.worst && (
+          <Polyline
+            coordinates={activeRoute.worst.positions.map(toCoord)}
+            strokeColor="#F59E0B"
+            strokeWidth={6}
+            lineDashPattern={[8, 6]}
+            zIndex={4}
+          />
+        )}
+        {destination && <Marker coordinate={toCoord(destination)} title="Destination" pinColor={colors.primary} />}
         {position && <UserLocationMarker position={position} />}
       </MapView>
 
@@ -167,22 +247,27 @@ export function MapScreen() {
       <View style={styles.panel}>
         {selected ? (
           <CellDetails cell={selected} response={vigilance} onClose={() => setSelected(null)} />
+        ) : itineraries && routes.length > 0 ? (
+          <RoutePanel
+            routes={routes}
+            selected={selectedRoute}
+            onSelect={setSelectedRoute}
+            onClose={clearRoute}
+            attribution={itineraries.attribution}
+          />
         ) : (
-          <Legend demo={vigilance?.demo ?? false} tooFar={tooFar} loading={loading} />
+          <>
+            <Legend demo={vigilance?.demo ?? false} tooFar={tooFar} loading={loading} />
+            <Text style={styles.muted}>
+              {routing ? "Calcul des itinéraires…" : "Appui long sur la carte pour choisir où aller."}
+            </Text>
+          </>
         )}
         {error && <Text style={styles.error}>{error}</Text>}
-        {route && (
-          <Text style={styles.info}>
-            Itinéraire sûr : {Math.round(route.lengthMeters)} m, sécurité {route.safetyScore}/100
-          </Text>
-        )}
         <View style={styles.row}>
           <Text style={styles.info}>Mode nuit</Text>
           <Switch value={night} onValueChange={setNight} />
         </View>
-        <Pressable style={styles.button} onPress={findRoute} accessibilityRole="button">
-          <Text style={styles.buttonText}>Trouver l'itinéraire le plus sûr</Text>
-        </Pressable>
       </View>
     </View>
   );

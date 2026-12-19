@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { DEFAULT_REWARD_CONTEXT, scoreZone, type Alert, type RewardContext, type Incident, type RewardClaim, type StreetGraph, type Zone } from "@sheapherd/core";
+import { StreetNetwork } from "./navigation/streets.js";
 import { VigilanceGrid } from "./vigilance/grid.js";
 import { demoGraph, demoIncidents, demoZones } from "./seed.js";
 
@@ -14,6 +15,8 @@ export class Store {
   graph: StreetGraph = demoGraph;
   private zoneShapes = demoZones;
   vigilance = new VigilanceGrid();
+  /** Réseau de rues OpenStreetMap (null si data/marseille-rues.json.gz est absent). */
+  streets = StreetNetwork.load(this.vigilance, this.incidents);
   /** Abonnements Protection actifs : valeur de démonstration en attendant la facturation. */
   activeSubscribers = 1_000;
 
@@ -38,6 +41,7 @@ export class Store {
   addIncident(data: Omit<Incident, "id" | "reportedAt" | "verified">): Incident {
     const incident: Incident = { ...data, id: randomUUID(), reportedAt: new Date().toISOString(), verified: false };
     this.incidents.push(incident);
+    this.streets?.refreshVigilance(this.incidents);
     return incident;
   }
 

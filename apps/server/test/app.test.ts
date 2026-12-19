@@ -92,3 +92,35 @@ describe("Vigilance", () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe("Itinéraires (rues OpenStreetMap)", () => {
+  const app = createApp();
+  const vieuxPort = "43.2951,5.3742";
+  const castellane = "43.2865,5.3833";
+
+  it("propose des itinéraires sur le vrai réseau, le recommandé au moins aussi sûr que le plus rapide", async () => {
+    const res = await request(app).get("/itineraires").query({ from: vieuxPort, to: castellane, night: "true" });
+    expect(res.status).toBe(200);
+    expect(res.body.attribution).toMatch(/OpenStreetMap/);
+    const routes = res.body.routes;
+    expect(routes.length).toBeGreaterThanOrEqual(1);
+    const fastest = routes[0];
+    const safest = routes.at(-1);
+    expect(fastest.lengthMeters).toBeGreaterThan(1000);
+    expect(fastest.lengthMeters).toBeLessThan(2500);
+    expect(safest.safetyScore).toBeGreaterThanOrEqual(fastest.safetyScore);
+    expect(safest.lengthMeters).toBeLessThan(fastest.lengthMeters * 1.3);
+    expect(safest.profiles).toContain("recommande");
+    expect(fastest.positions.length).toBeGreaterThan(10);
+  });
+
+  it("refuse un point en mer", async () => {
+    const res = await request(app).get("/itineraires").query({ from: vieuxPort, to: "43.27,5.30" });
+    expect(res.status).toBe(422);
+  });
+
+  it("refuse des coordonnées mal formées", async () => {
+    const res = await request(app).get("/itineraires").query({ from: "abc", to: castellane });
+    expect(res.status).toBe(400);
+  });
+});

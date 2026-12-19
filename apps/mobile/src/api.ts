@@ -64,6 +64,29 @@ export interface VigilanceResponse {
   cells: VigilanceCell[];
 }
 
+export type RouteProfile = "rapide" | "equilibre" | "recommande";
+
+export interface PlannedRoute {
+  profile: RouteProfile;
+  profiles: RouteProfile[];
+  label: string;
+  lengthMeters: number;
+  durationMinutes: number;
+  positions: LatLng[];
+  litShare: number;
+  mainStreetShare: number;
+  cameras: number;
+  safetyScore: number;
+  worst: { name: string | null; lengthMeters: number; reasons: string[]; positions: LatLng[] } | null;
+  reasons: string[];
+}
+
+export interface ItinerariesResponse {
+  night: boolean;
+  attribution: string;
+  routes: PlannedRoute[];
+}
+
 export interface BBox {
   south: number;
   west: number;
@@ -83,7 +106,10 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
   });
-  if (!res.ok) throw new Error(`Erreur ${res.status} sur ${path}`);
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+    throw new Error(typeof body?.error === "string" ? body.error : `Erreur ${res.status} sur ${path}`);
+  }
   return res.json() as Promise<T>;
 }
 
@@ -95,6 +121,10 @@ export const api = {
     ),
   route: (from: string, to: string, night: boolean) =>
     call<Route>(`/route?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&night=${night}`),
+  itineraries: (from: LatLng, to: LatLng, night: boolean) =>
+    call<ItinerariesResponse>(
+      `/itineraires?from=${from.lat},${from.lng}&to=${to.lat},${to.lng}&night=${night}`,
+    ),
   report: (body: { position: LatLng; category: string; severity: number }) =>
     call("/incidents", { method: "POST", body: JSON.stringify(body) }),
   sos: (userId: string) => call<{ id: string; status: string }>("/alerts", { method: "POST", body: JSON.stringify({ userId }) }),

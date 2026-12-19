@@ -46,7 +46,8 @@ Sur un téléphone (même Wi-Fi que l'ordinateur), l'app trouve toute seule l'ad
 | GET | `/zones/at?lat=&lng=` | Niveau de danger à une position |
 | GET | `/vigilance?south=&west=&north=&east=&night=` | Niveaux de vigilance sur la grille H3 (Marseille) |
 | GET / POST | `/incidents` | Lire ou créer un signalement |
-| GET | `/route?from=&to=&night=true` | Itinéraire le plus sûr |
+| GET | `/itineraires?from=lat,lng&to=lat,lng&night=true` | 3 itinéraires à pied sur les rues de Marseille (OSM) |
+| GET | `/route?from=&to=&night=true` | Itinéraire de démonstration (ancien graphe fictif) |
 | GET | `/plans` | Offres d'abonnement |
 | POST | `/alerts` | Déclencher un SOS |
 | POST | `/alerts/:id/respond` | Un Gardien prend en charge l'alerte |
@@ -59,6 +60,7 @@ Sur un téléphone (même Wi-Fi que l'ordinateur), l'app trouve toute seule l'ad
 - [Architecture](docs/ARCHITECTURE.md)
 - [Feuille de route](docs/ROADMAP.md)
 - [Niveaux de vigilance](docs/VIGILANCE.md)
+- [Navigation sûre](docs/NAVIGATION.md)
 - [Tester sur téléphone](docs/TESTER-SUR-TELEPHONE.md)
 - [Abonnements et récompenses](docs/ABONNEMENT-RECOMPENSES.md)
 - [Aspects légaux et sécurité](docs/LEGAL-SECURITE.md)

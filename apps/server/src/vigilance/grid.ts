@@ -106,6 +106,17 @@ export class VigilanceGrid {
     return this.cells.size;
   }
 
+  /** Niveau de vigilance de chaque cellule (pour le calcul d'itinéraire). */
+  levels(incidents: Incident[], night: boolean): Map<string, number> {
+    const { cells } = this.query({ south: -90, west: -180, north: 90, east: 180 }, incidents, night, Infinity);
+    return new Map(cells.map((c) => [c.h3, c.level]));
+  }
+
+  /** Nombre de points lumineux de la cellule, ou null si l'éclairage n'est pas importé. */
+  lampsAt(h3: string): number | null {
+    return this.lamps ? this.lamps.counts[h3] ?? 0 : null;
+  }
+
   /** Cellules dont le centre est dans le rectangle demandé, au plus `limit`. */
   query(
     bbox: { south: number; west: number; north: number; east: number },
