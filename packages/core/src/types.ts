@@ -26,6 +26,8 @@ export interface Incident {
   reportedAt: string;
   /** true quand l'incident est confirmé (plainte, modération, source officielle). */
   verified: boolean;
+  /** Identifiant pseudonyme de la personne qui signale (pour compter les signalants distincts). */
+  reporterId?: string;
 }
 
 /** Zone géographique (polygone) avec son niveau de danger calculé. */

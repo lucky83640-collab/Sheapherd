@@ -24,6 +24,38 @@ export interface Route {
   positions: LatLng[];
 }
 
+export interface VigilanceCell {
+  h3: string;
+  polygon: LatLng[];
+  level: 0 | 1 | 2 | 3 | 4;
+  label: string;
+  value: number;
+  area: string | null;
+  factors: { label: string; effect: number }[];
+}
+
+export interface VigilanceSource {
+  label: string;
+  url?: string;
+  demo: boolean;
+}
+
+export interface VigilanceResponse {
+  city: string;
+  night: boolean;
+  demo: boolean;
+  truncated: boolean;
+  sources: VigilanceSource[];
+  cells: VigilanceCell[];
+}
+
+export interface BBox {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+}
+
 export interface Plan {
   id: string;
   name: string;
@@ -42,6 +74,10 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   zones: () => call<Zone[]>("/zones"),
+  vigilance: (b: BBox, night: boolean) =>
+    call<VigilanceResponse>(
+      `/vigilance?south=${b.south}&west=${b.west}&north=${b.north}&east=${b.east}&night=${night}`,
+    ),
   route: (from: string, to: string, night: boolean) =>
     call<Route>(`/route?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&night=${night}`),
   report: (body: { position: LatLng; category: string; severity: number }) =>

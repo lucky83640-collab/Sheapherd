@@ -38,3 +38,34 @@ describe("API", () => {
     expect(done.body.amountCents).toBe(5000);
   });
 });
+
+describe("Vigilance", () => {
+  const app = createApp();
+  const vieuxPort = { south: 43.29, west: 5.36, north: 43.305, east: 5.39 };
+
+  it("renvoie les cellules H3 du rectangle avec niveau et sources", async () => {
+    const res = await request(app).get("/vigilance").query(vieuxPort);
+    expect(res.status).toBe(200);
+    expect(res.body.cells.length).toBeGreaterThan(10);
+    expect(res.body.demo).toBe(true);
+    const cell = res.body.cells[0];
+    expect(cell.h3).toMatch(/^89/);
+    expect(cell.polygon.length).toBeGreaterThanOrEqual(5);
+    expect(cell.label).toMatch(/Vigilance/);
+  });
+
+  it("prend en compte les signalements de 3 personnes distinctes", async () => {
+    const res = await request(app).get("/vigilance").query(vieuxPort);
+    const max = Math.max(...res.body.cells.map((c: { level: number }) => c.level));
+    const withReports = res.body.cells.filter((c: { factors: { label: string }[] }) =>
+      c.factors.some((f) => f.label.startsWith("Signalements")),
+    );
+    expect(withReports.length).toBe(1);
+    expect(withReports[0].level).toBe(max);
+  });
+
+  it("refuse un rectangle invalide", async () => {
+    const res = await request(app).get("/vigilance").query({ south: 44, north: 43, west: 5, east: 6 });
+    expect(res.status).toBe(400);
+  });
+});

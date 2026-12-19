@@ -11,7 +11,18 @@ const incidentInput = z.object({
   position: latLng,
   category: z.enum(["vol", "agression", "harcelement", "pickpocket", "eclairage_defaillant", "autre"]),
   severity: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
+  /** Identifiant pseudonyme de l'appareil, pour compter les signalants distincts. */
+  reporterId: z.string().min(1).max(64).optional(),
 });
+
+const bboxInput = z
+  .object({
+    south: z.coerce.number().min(-90).max(90),
+    west: z.coerce.number().min(-180).max(180),
+    north: z.coerce.number().min(-90).max(90),
+    east: z.coerce.number().min(-180).max(180),
+  })
+  .refine((b) => b.north > b.south && b.east > b.west, "rectangle invalide");
 
 const claimInput = z.object({
   guardianId: z.string().min(1),
@@ -36,6 +47,22 @@ export function createApp(store = new Store()) {
     if (!parsed.success) return res.status(400).json({ error: "lat et lng requis" });
     const zone = zoneAt(parsed.data, store.zones());
     res.json(zone ? { ...zone, label: DANGER_LABELS[zone.dangerLevel] } : { dangerLevel: 0, label: DANGER_LABELS[0] });
+  });
+
+  // Niveaux de vigilance sur la grille H3 (cellules dans le rectangle visible)
+  app.get("/vigilance", (req, res) => {
+    const bbox = bboxInput.safeParse(req.query);
+    if (!bbox.success) return res.status(400).json({ error: "south, west, north et east requis" });
+    const night = req.query.night === "true";
+    const { cells, truncated } = store.vigilance.query(bbox.data, store.incidents, night);
+    res.json({
+      city: store.vigilance.city.city,
+      night,
+      demo: store.vigilance.sources.some((s) => s.demo),
+      sources: store.vigilance.sources,
+      truncated,
+      cells,
+    });
   });
 
   // Signalements

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { scoreZone, type Alert, type Incident, type RewardClaim, type StreetGraph, type Zone } from "@sheapherd/core";
+import { VigilanceGrid } from "./vigilance/grid.js";
 import { demoGraph, demoIncidents, demoZones } from "./seed.js";
 
 /**
@@ -12,6 +13,7 @@ export class Store {
   claims: RewardClaim[] = [];
   graph: StreetGraph = demoGraph;
   private zoneShapes = demoZones;
+  vigilance = new VigilanceGrid();
 
   zones(now = new Date()): Zone[] {
     return this.zoneShapes.map((z) => scoreZone(z, this.incidents, now));

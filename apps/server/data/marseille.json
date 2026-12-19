@@ -1,0 +1,27 @@
+{
+  "city": "Marseille",
+  "demo": true,
+  "note": "Taux FICTIFS en attendant l'import de la base communale SSMSI (data.gouv.fr, Licence Ouverte 2.0). Centres d'arrondissement approximatifs, en attendant les contours officiels. Ne pas publier tel quel.",
+  "source": {
+    "label": "SSMSI, base communale de la délinquance enregistrée (démo)",
+    "url": "https://www.data.gouv.fr/datasets/bases-statistiques-communale-departementale-et-regionale-de-la-delinquance-enregistree-par-la-police-et-la-gendarmerie-nationales"
+  },
+  "areas": [
+    { "code": "13201", "name": "1er arrondissement", "center": [43.3000, 5.3840], "rate": 14.0 },
+    { "code": "13202", "name": "2e arrondissement", "center": [43.3120, 5.3660], "rate": 9.0 },
+    { "code": "13203", "name": "3e arrondissement", "center": [43.3120, 5.3820], "rate": 8.0 },
+    { "code": "13204", "name": "4e arrondissement", "center": [43.3060, 5.4000], "rate": 6.0 },
+    { "code": "13205", "name": "5e arrondissement", "center": [43.2930, 5.3980], "rate": 6.5 },
+    { "code": "13206", "name": "6e arrondissement", "center": [43.2880, 5.3800], "rate": 10.0 },
+    { "code": "13207", "name": "7e arrondissement", "center": [43.2830, 5.3580], "rate": 5.0 },
+    { "code": "13208", "name": "8e arrondissement", "center": [43.2430, 5.3750], "rate": 4.5 },
+    { "code": "13209", "name": "9e arrondissement", "center": [43.2450, 5.4200], "rate": 3.5 },
+    { "code": "13210", "name": "10e arrondissement", "center": [43.2750, 5.4250], "rate": 4.0 },
+    { "code": "13211", "name": "11e arrondissement", "center": [43.2900, 5.4800], "rate": 3.5 },
+    { "code": "13212", "name": "12e arrondissement", "center": [43.3100, 5.4400], "rate": 3.5 },
+    { "code": "13213", "name": "13e arrondissement", "center": [43.3500, 5.4300], "rate": 5.0 },
+    { "code": "13214", "name": "14e arrondissement", "center": [43.3450, 5.3900], "rate": 6.0 },
+    { "code": "13215", "name": "15e arrondissement", "center": [43.3600, 5.3600], "rate": 6.0 },
+    { "code": "13216", "name": "16e arrondissement", "center": [43.3600, 5.3150], "rate": 4.0 }
+  ]
+}
