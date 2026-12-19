@@ -64,6 +64,15 @@ describe("Vigilance", () => {
     expect(withReports[0].level).toBe(max);
   });
 
+  it("tient compte de l'éclairage public la nuit seulement", async () => {
+    const labels = async (night: boolean) =>
+      (await request(app).get("/vigilance").query({ ...vieuxPort, night })).body.cells.flatMap(
+        (c: { factors: { label: string }[] }) => c.factors.map((f) => f.label),
+      );
+    expect(await labels(false)).not.toContain("Rue bien éclairée la nuit");
+    expect(await labels(true)).toContain("Rue bien éclairée la nuit");
+  });
+
   it("refuse un rectangle invalide", async () => {
     const res = await request(app).get("/vigilance").query({ south: 44, north: 43, west: 5, east: 6 });
     expect(res.status).toBe(400);

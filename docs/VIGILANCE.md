@@ -12,7 +12,7 @@ Vigilance(cellule, jour|nuit) = Prior_arrondissement × Environnement × θ_sign
 | Facteur | Source | Effet | Code |
 |---|---|---|---|
 | Prior d'arrondissement | SSMSI, base communale (Licence Ouverte 2.0) | √(taux / médiane), borné entre ×0,7 et ×1,4 | `priorEffect` |
-| Éclairage (nuit seulement) | Marseille Éclairage 2023 (Licence Ouverte) | ≥ 8 points lumineux ×0,85, < 3 ×1,3 | `lightingEffect` |
+| Éclairage (nuit seulement) | Marseille Éclairage 2023 (Licence Ouverte) | ≥ 30 points lumineux par cellule ×0,85, < 10 ×1,3 (médiane : 33) | `lightingEffect` |
 | Signalements | Utilisateurs Sheapherd | ×1 tant que moins de 3 personnes distinctes, puis lissage bayésien empirique borné entre ×0,8 et ×2,5 | `reportsEffect` |
 
 Seuils : < 0,95 habituelle · ≥ 0,95 légère · ≥ 1,15 modérée · ≥ 1,5 élevée · ≥ 2 très élevée.
@@ -31,8 +31,10 @@ Règles :
   diffèrent, on ne les additionne pas : indice = moyenne géométrique des ratios à la médiane des arrondissements.
   Limite connue : les taux sont rapportés aux habitants, ce qui gonfle l'hypercentre (1er, 2e, 6e) où passent beaucoup
   de visiteurs. Le plafond du prior (×1,4) limite cet effet.
-- `apps/server/data/marseille-eclairage.json` (optionnel) : tableau `[[lat, lng], …]` des points lumineux.
-  Absent : l'éclairage est neutre.
+- `apps/server/data/marseille-eclairage.json` : 57 196 points d'éclairage public comptés par cellule H3.
+  Mise à jour : `node apps/server/scripts/import-eclairage.mjs MARSEILLE_ECLAIRAGE_2023.csv`.
+  Limites : inventaire figé depuis 2024 (reprise par la Métropole), sans horaires d'extinction ; les voies
+  éclairées par d'autres gestionnaires (autoroutes, privé) comptent comme sombres. Fichier absent : éclairage neutre.
 - Les arrondissements sont attribués par centre le plus proche, en attendant les contours officiels.
 
 ## API

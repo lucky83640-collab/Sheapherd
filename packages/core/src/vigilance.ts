@@ -74,11 +74,17 @@ export function priorEffect(prior: AreaPrior | undefined, referenceRate: number)
   return clamp(Math.sqrt(prior.rate / referenceRate), 0.7, 1.4);
 }
 
-/** Effet de l'éclairage la nuit : rue bien éclairée ×0,85, sombre ×1,3. Le jour : 1. */
+/**
+ * Effet de l'éclairage la nuit, d'après le nombre de points lumineux dans la cellule (~0,1 km²).
+ * À Marseille, la médiane est de 33 par cellule éclairée. ≥ 30 : ×0,85 ; < 10 : ×1,3. Le jour : 1.
+ */
+export const WELL_LIT_LAMPS = 30;
+export const DARK_LAMPS = 10;
+
 export function lightingEffect(lamps: number | null, night: boolean): number {
   if (!night || lamps == null) return 1;
-  if (lamps >= 8) return 0.85;
-  if (lamps >= 3) return 1;
+  if (lamps >= WELL_LIT_LAMPS) return 0.85;
+  if (lamps >= DARK_LAMPS) return 1;
   return 1.3;
 }
 

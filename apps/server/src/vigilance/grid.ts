@@ -45,7 +45,7 @@ export class VigilanceGrid {
   readonly city: CityFile;
   readonly sources: Source[];
   private cells = new Map<string, { area: CityFile["areas"][number] | undefined; polygon: LatLng[]; center: LatLng }>();
-  private lamps: Map<string, number> | null;
+  private lamps: LampsFile | null;
   private referenceRate: number;
 
   constructor(cityFile = "marseille.json", lampsFile = "marseille-eclairage.json") {
@@ -56,7 +56,7 @@ export class VigilanceGrid {
     this.sources = [
       { label: this.city.source.label, url: this.city.source.url, demo: this.city.demo },
       this.lamps
-        ? { label: "Marseille, Éclairage 2023 (Licence Ouverte)", url: "https://www.data.gouv.fr/datasets/marseille-eclairage-2023", demo: false }
+        ? { label: "Ville de Marseille, éclairage public 2023 (Licence Ouverte)", url: this.lamps.url, demo: false }
         : { label: "Éclairage public : pas encore importé", demo: true },
       { label: "Signalements Sheapherd (au moins 3 personnes distinctes par cellule)", demo: false },
     ];
@@ -100,7 +100,7 @@ export class VigilanceGrid {
         break;
       }
       const v = cellVigilance(
-        { prior: cell.area, lamps: this.lamps ? this.lamps.get(h3) ?? 0 : null, incidents: byCell.get(h3) ?? [] },
+        { prior: cell.area, lamps: this.lamps ? this.lamps.counts[h3] ?? 0 : null, incidents: byCell.get(h3) ?? [] },
         { referenceRate: this.referenceRate, expectedReportsPerCell: expected },
         night,
       );
@@ -119,16 +119,19 @@ function groupIncidents(incidents: Incident[]) {
   return map;
 }
 
-/** Fichier optionnel : tableau de [lat, lng], un par point lumineux. */
-function loadLamps(url: URL): Map<string, number> | null {
+interface LampsFile {
+  source: string;
+  url: string;
+  resolution: number;
+  counts: Record<string, number>;
+}
+
+/** Fichier optionnel produit par scripts/import-eclairage.mjs : points lumineux par cellule H3. */
+function loadLamps(url: URL): LampsFile | null {
   if (!existsSync(url)) return null;
-  const points = JSON.parse(readFileSync(url, "utf8")) as [number, number][];
-  const counts = new Map<string, number>();
-  for (const [lat, lng] of points) {
-    const h3 = latLngToCell(lat, lng, H3_RESOLUTION);
-    counts.set(h3, (counts.get(h3) ?? 0) + 1);
-  }
-  return counts;
+  const file = JSON.parse(readFileSync(url, "utf8")) as LampsFile;
+  if (file.resolution !== H3_RESOLUTION) throw new Error(`${url} : résolution H3 ${file.resolution}, attendu ${H3_RESOLUTION}`);
+  return file;
 }
 
 function boundingBox(points: [number, number][], marginDeg = 0.03): number[][] {
