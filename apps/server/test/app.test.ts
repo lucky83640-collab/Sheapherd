@@ -52,6 +52,14 @@ describe("Vigilance", () => {
     expect(cell.h3).toMatch(/^89/);
     expect(cell.polygon.length).toBeGreaterThanOrEqual(5);
     expect(cell.label).toMatch(/Vigilance/);
+    expect(cell.quartier).toBeTruthy();
+    expect(cell.area).toMatch(/arrondissement/);
+  });
+
+  it("n'a pas de cellule en mer (contours officiels des quartiers)", async () => {
+    // Large du Vieux-Port, entre la côte et le Frioul.
+    const res = await request(app).get("/vigilance").query({ south: 43.285, west: 5.31, north: 43.295, east: 5.33 });
+    expect(res.body.cells).toHaveLength(0);
   });
 
   it("prend en compte les signalements de 3 personnes distinctes", async () => {

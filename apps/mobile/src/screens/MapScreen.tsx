@@ -134,7 +134,9 @@ export function MapScreen() {
         <View style={styles.zoneBanner} accessibilityLiveRegion="polite">
           <View style={[styles.zoneDot, { backgroundColor: vigilanceSolid[currentCell?.level ?? 0] }]} />
           <Text style={styles.zoneText}>
-            {currentCell ? `Ici : ${currentCell.label.toLowerCase()}` : "Pas de niveau connu ici"}
+            {currentCell
+              ? `${currentCell.quartier ?? "Ici"} : ${currentCell.label.toLowerCase()}`
+              : "Pas de niveau connu ici"}
           </Text>
         </View>
       )}
@@ -222,7 +224,9 @@ function CellDetails({
           <Text style={styles.muted}>✕</Text>
         </Pressable>
       </View>
-      {cell.area && <Text style={styles.muted}>{cell.area}{response?.night ? " · de nuit" : " · de jour"}</Text>}
+      <Text style={styles.muted}>
+        {[cell.quartier, cell.area, response?.night ? "de nuit" : "de jour"].filter(Boolean).join(" · ")}
+      </Text>
       {cell.factors.map((f) => (
         <Text key={f.label} style={styles.info}>
           {f.effect > 1 ? "▲" : f.effect < 1 ? "▼" : "•"} {f.label}

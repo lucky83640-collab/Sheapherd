@@ -70,7 +70,7 @@ for (const area of city.areas) {
 
 const period = `${endYear - years.size + 1}-${endYear}`;
 city.demo = false;
-city.note = `Indice SSMSI ${period} (moyenne géométrique des ratios à la médiane des arrondissements, taux pour 1 000 habitants) : ${INDICATORS.join(", ")}. Centres d'arrondissement approximatifs, en attendant les contours officiels.`;
+city.note = `Indice SSMSI ${period} (moyenne géométrique des ratios à la médiane des arrondissements, taux pour 1 000 habitants) : ${INDICATORS.join(", ")}.`;
 city.source = {
   label: `SSMSI, délinquance enregistrée ${period} par arrondissement`,
   url: "https://www.data.gouv.fr/datasets/bases-statistiques-communale-departementale-et-regionale-de-la-delinquance-enregistree-par-la-police-et-la-gendarmerie-nationales",

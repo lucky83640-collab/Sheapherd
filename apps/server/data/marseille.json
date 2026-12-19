@@ -1,7 +1,7 @@
 {
   "city": "Marseille",
   "demo": false,
-  "note": "Indice SSMSI 2023-2025 (moyenne géométrique des ratios à la médiane des arrondissements, taux pour 1 000 habitants) : Violences physiques hors cadre familial, Violences sexuelles, Vols violents sans arme. Centres d'arrondissement approximatifs, en attendant les contours officiels.",
+  "note": "Indice SSMSI 2023-2025 (moyenne géométrique des ratios à la médiane des arrondissements, taux pour 1 000 habitants) : Violences physiques hors cadre familial, Violences sexuelles, Vols violents sans arme.",
   "source": {
     "label": "SSMSI, délinquance enregistrée 2023-2025 par arrondissement",
     "url": "https://www.data.gouv.fr/datasets/bases-statistiques-communale-departementale-et-regionale-de-la-delinquance-enregistree-par-la-police-et-la-gendarmerie-nationales"
@@ -10,10 +10,6 @@
     {
       "code": "13201",
       "name": "1er arrondissement",
-      "center": [
-        43.3,
-        5.384
-      ],
       "rate": 3.84,
       "detail": {
         "Violences physiques hors cadre familial": 15.27,
@@ -24,10 +20,6 @@
     {
       "code": "13202",
       "name": "2e arrondissement",
-      "center": [
-        43.312,
-        5.366
-      ],
       "rate": 2.02,
       "detail": {
         "Violences physiques hors cadre familial": 9.53,
@@ -38,10 +30,6 @@
     {
       "code": "13203",
       "name": "3e arrondissement",
-      "center": [
-        43.312,
-        5.382
-      ],
       "rate": 1.3,
       "detail": {
         "Violences physiques hors cadre familial": 6.5,
@@ -52,10 +40,6 @@
     {
       "code": "13204",
       "name": "4e arrondissement",
-      "center": [
-        43.306,
-        5.4
-      ],
       "rate": 1.03,
       "detail": {
         "Violences physiques hors cadre familial": 3.71,
@@ -66,10 +50,6 @@
     {
       "code": "13205",
       "name": "5e arrondissement",
-      "center": [
-        43.293,
-        5.398
-      ],
       "rate": 1.04,
       "detail": {
         "Violences physiques hors cadre familial": 3.83,
@@ -80,10 +60,6 @@
     {
       "code": "13206",
       "name": "6e arrondissement",
-      "center": [
-        43.288,
-        5.38
-      ],
       "rate": 1.65,
       "detail": {
         "Violences physiques hors cadre familial": 5.97,
@@ -94,10 +70,6 @@
     {
       "code": "13207",
       "name": "7e arrondissement",
-      "center": [
-        43.283,
-        5.358
-      ],
       "rate": 0.99,
       "detail": {
         "Violences physiques hors cadre familial": 3.71,
@@ -108,10 +80,6 @@
     {
       "code": "13208",
       "name": "8e arrondissement",
-      "center": [
-        43.243,
-        5.375
-      ],
       "rate": 1.03,
       "detail": {
         "Violences physiques hors cadre familial": 4.31,
@@ -122,10 +90,6 @@
     {
       "code": "13209",
       "name": "9e arrondissement",
-      "center": [
-        43.245,
-        5.42
-      ],
       "rate": 0.57,
       "detail": {
         "Violences physiques hors cadre familial": 3.15,
@@ -136,10 +100,6 @@
     {
       "code": "13210",
       "name": "10e arrondissement",
-      "center": [
-        43.275,
-        5.425
-      ],
       "rate": 0.63,
       "detail": {
         "Violences physiques hors cadre familial": 3.09,
@@ -150,10 +110,6 @@
     {
       "code": "13211",
       "name": "11e arrondissement",
-      "center": [
-        43.29,
-        5.48
-      ],
       "rate": 0.66,
       "detail": {
         "Violences physiques hors cadre familial": 3.2,
@@ -164,10 +120,6 @@
     {
       "code": "13212",
       "name": "12e arrondissement",
-      "center": [
-        43.31,
-        5.44
-      ],
       "rate": 0.47,
       "detail": {
         "Violences physiques hors cadre familial": 1.66,
@@ -178,10 +130,6 @@
     {
       "code": "13213",
       "name": "13e arrondissement",
-      "center": [
-        43.35,
-        5.43
-      ],
       "rate": 0.73,
       "detail": {
         "Violences physiques hors cadre familial": 3.61,
@@ -192,10 +140,6 @@
     {
       "code": "13214",
       "name": "14e arrondissement",
-      "center": [
-        43.345,
-        5.39
-      ],
       "rate": 1.13,
       "detail": {
         "Violences physiques hors cadre familial": 6.31,
@@ -206,10 +150,6 @@
     {
       "code": "13215",
       "name": "15e arrondissement",
-      "center": [
-        43.36,
-        5.36
-      ],
       "rate": 1.18,
       "detail": {
         "Violences physiques hors cadre familial": 6.44,
@@ -220,10 +160,6 @@
     {
       "code": "13216",
       "name": "16e arrondissement",
-      "center": [
-        43.36,
-        5.315
-      ],
       "rate": 1,
       "detail": {
         "Violences physiques hors cadre familial": 5.91,

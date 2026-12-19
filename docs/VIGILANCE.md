@@ -35,7 +35,9 @@ Règles :
   Mise à jour : `node apps/server/scripts/import-eclairage.mjs MARSEILLE_ECLAIRAGE_2023.csv`.
   Limites : inventaire figé depuis 2024 (reprise par la Métropole), sans horaires d'extinction ; les voies
   éclairées par d'autres gestionnaires (autoroutes, privé) comptent comme sombres. Fichier absent : éclairage neutre.
-- Les arrondissements sont attribués par centre le plus proche, en attendant les contours officiels.
+- `apps/server/data/marseille-quartiers.json` : contours des 111 quartiers historiques (Licence Ouverte), chacun rattaché
+  à son arrondissement. Une cellule appartient au quartier qui contient son centre ; les cellules hors de la ville
+  (mer, communes voisines) sont exclues. Mise à jour : `node apps/server/scripts/import-quartiers.mjs quartiers-marseille.geojson`.
 
 ## API
 

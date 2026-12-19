@@ -31,6 +31,7 @@ export interface VigilanceCell {
   label: string;
   value: number;
   area: string | null;
+  quartier: string | null;
   factors: { label: string; effect: number }[];
 }
 
