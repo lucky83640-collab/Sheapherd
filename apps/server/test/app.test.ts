@@ -33,9 +33,15 @@ describe("API", () => {
         .send({ guardianId: "g1", complaintReference: "PV-123", victimConfirmed: true })
     ).body;
     expect(claim.status).toBe("en_attente_enquete");
-    const done = await request(app).post(`/claims/${claim.id}/offender-identified`);
+    const identified = await request(app).post(`/claims/${claim.id}/offender-identified`);
+    expect(identified.body.status).toBe("en_attente_preuve");
+    const proof = (type: string) =>
+      request(app).post(`/claims/${claim.id}/proofs`).send({ type, reference: `doc-${type}`, moderatorId: "m1" });
+    expect((await proof("presence_gps")).body.status).toBe("en_attente_preuve");
+    const done = await proof("attestation_officielle");
     expect(done.body.status).toBe("eligible");
-    expect(done.body.amountCents).toBe(5000);
+    // 1 000 abonnés × 4,99 € × 30 % = 1 497 € de fonds ; 0,5 % → 7,49 €, relevé au minimum de 20 €.
+    expect(done.body.amountCents).toBe(2000);
   });
 });
 

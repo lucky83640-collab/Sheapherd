@@ -30,6 +30,12 @@ const claimInput = z.object({
   victimConfirmed: z.boolean().optional(),
 });
 
+const proofInput = z.object({
+  type: z.enum(["attestation_officielle", "video_horodatee", "temoin_independant", "presence_gps"]),
+  reference: z.string().min(1),
+  moderatorId: z.string().min(1),
+});
+
 export function createApp(store = new Store()) {
   const app = express();
   app.use(cors());
@@ -120,7 +126,11 @@ export function createApp(store = new Store()) {
     if (!alert) return res.status(404).json({ error: "Alerte introuvable" });
     const parsed = claimInput.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-    const claim = evaluateClaim({ id: randomUUID(), alertId: alert.id, status: "en_attente_plainte", ...parsed.data }, alert);
+    const claim = evaluateClaim(
+      { id: randomUUID(), alertId: alert.id, status: "en_attente_plainte", ...parsed.data },
+      alert,
+      store.rewardContext(parsed.data.guardianId),
+    );
     store.claims.push(claim);
     res.status(201).json(claim);
   });
@@ -130,7 +140,34 @@ export function createApp(store = new Store()) {
     const idx = store.claims.findIndex((c) => c.id === req.params.id);
     if (idx === -1) return res.status(404).json({ error: "Demande introuvable" });
     const alert = store.findAlert(store.claims[idx].alertId)!;
-    store.claims[idx] = evaluateClaim({ ...store.claims[idx], offenderIdentified: true }, alert);
+    const claim = store.claims[idx];
+    store.claims[idx] = evaluateClaim({ ...claim, offenderIdentified: true }, alert, store.rewardContext(claim.guardianId));
+    res.json(store.claims[idx]);
+  });
+
+  /**
+   * Réservé à la modération : enregistre une preuve vérifiée de l'intervention.
+   * Aucune récompense sans preuve incontestable (voir hasUndeniableProof).
+   * TODO : authentification des modérateurs avant toute mise en production.
+   */
+  app.post("/claims/:id/proofs", (req, res) => {
+    const idx = store.claims.findIndex((c) => c.id === req.params.id);
+    if (idx === -1) return res.status(404).json({ error: "Demande introuvable" });
+    const parsed = proofInput.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+    const claim = store.claims[idx];
+    const alert = store.findAlert(claim.alertId)!;
+    const proof = {
+      type: parsed.data.type,
+      reference: parsed.data.reference,
+      verifiedBy: parsed.data.moderatorId,
+      verifiedAt: new Date().toISOString(),
+    };
+    store.claims[idx] = evaluateClaim(
+      { ...claim, proofs: [...(claim.proofs ?? []), proof] },
+      alert,
+      store.rewardContext(claim.guardianId),
+    );
     res.json(store.claims[idx]);
   });
 
