@@ -55,12 +55,11 @@ Erreur 422 si le départ ou l'arrivée est à plus de 300 m d'une rue de Marseil
 
 ## Dans l'app
 
-Appui long sur la carte pour choisir la destination ; le départ est ta position (ou le centre de la carte
+Recherche d'adresse (« Où aller ? ») ou appui long sur la carte pour choisir la destination ; le départ est ta position (ou le centre de la carte
 si la localisation est coupée). Touche une carte ou un tracé gris pour changer d'itinéraire.
 
 ## Limites et suite
 
 - La fréquentation est une estimation par type de rue : à remplacer par la densité de commerces ouverts
   selon l'heure (SIRENE, OSM `opening_hours`) puis par l'usage réel de l'app.
-- Pas encore de recherche d'adresse (géocodage) : il faudra un service conforme (Base Adresse Nationale).
-- Pas de guidage pas à pas ni de recalcul si l'on s'écarte du trajet.
+- Navigation simple (distance et temps restants, arrivée à 25 m) : pas encore de guidage pas à pas ni de recalcul si l'on s'écarte du trajet.

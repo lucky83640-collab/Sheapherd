@@ -4,7 +4,7 @@
     "slug": "sheapherd",
     "version": "0.1.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "app.sheapherd",
       "infoPlist": {
@@ -30,6 +30,10 @@
           "isAndroidBackgroundLocationEnabled": false
         }
       ]
-    ]
+    ],
+    "splash": {
+      "backgroundColor": "#8E8E93",
+      "resizeMode": "contain"
+    }
   }
 }

@@ -1,88 +1,102 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { PlannedRoute } from "../api";
-import { colors } from "../theme";
+import { colors, radius } from "../theme";
 
 export const ROUTE_COLORS: Record<PlannedRoute["profile"], string> = {
-  rapide: "#6B6B76",
-  equilibre: "#2F8F83",
-  recommande: "#3E4FB8",
+  rapide: "#8E8E93",
+  equilibre: "#007AFF",
+  recommande: "#34C759",
 };
 
-/** Choix entre les itinéraires et explication du tracé sélectionné. */
+export const formatDistance = (m: number) =>
+  m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`;
+
+/** Liste des trajets proposés (distance, durée, éclairage) et bouton Démarrer. */
 export function RoutePanel({
   routes,
   selected,
   onSelect,
   onClose,
+  onStart,
   attribution,
+  night,
 }: {
   routes: PlannedRoute[];
   selected: number;
   onSelect: (i: number) => void;
   onClose: () => void;
+  onStart: () => void;
   attribution: string;
+  night: boolean;
 }) {
   const route = routes[selected];
   return (
     <View style={styles.root}>
       <View style={styles.header}>
-        <Text style={styles.title}>Itinéraires à pied</Text>
-        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Effacer l'itinéraire" hitSlop={10}>
-          <Text style={styles.muted}>✕</Text>
+        <Text style={styles.title}>Trajets à pied</Text>
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fermer les trajets" hitSlop={10}>
+          <Ionicons name="close-circle" size={26} color="rgba(60,60,67,0.35)" />
         </Pressable>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cards}>
-        {routes.map((r, i) => (
+      {routes.map((r, i) => {
+        const active = i === selected;
+        return (
           <Pressable
             key={r.profile}
             onPress={() => onSelect(i)}
-            style={[styles.card, i === selected && { borderColor: ROUTE_COLORS[r.profile], borderWidth: 2 }]}
+            style={[styles.row, active && styles.rowActive]}
             accessibilityRole="button"
-            accessibilityState={{ selected: i === selected }}
+            accessibilityState={{ selected: active }}
           >
-            <Text style={[styles.cardLabel, { color: ROUTE_COLORS[r.profile] }]}>{r.label}</Text>
-            <Text style={styles.cardTime}>{r.durationMinutes} min</Text>
-            <Text style={styles.muted}>
-              {formatDistance(r.lengthMeters)} · sécurité {r.safetyScore}/100
-            </Text>
+            <View style={[styles.swatch, { backgroundColor: ROUTE_COLORS[r.profile] }]} />
+            <View style={styles.flex}>
+              <Text style={styles.rowLabel}>{r.label}</Text>
+              <Text style={styles.rowSub}>
+                {formatDistance(r.lengthMeters)} · {Math.round(r.mainStreetShare * 100)} % grandes rues
+                {night ? ` · ${Math.round(r.litShare * 100)} % éclairé` : ""}
+              </Text>
+            </View>
+            <Text style={styles.time}>{r.durationMinutes} min</Text>
           </Pressable>
-        ))}
-      </ScrollView>
-      {route.reasons.map((reason) => (
-        <Text key={reason} style={styles.reason}>
-          • {reason}
-        </Text>
-      ))}
+        );
+      })}
       {route.worst && (
         <Text style={styles.warning}>
-          ⚠ Passage le plus exposé : {route.worst.name ?? "une petite voie"} ({route.worst.lengthMeters} m
+          Passage le plus exposé : {route.worst.name ?? "une petite voie"} ({route.worst.lengthMeters} m
           {route.worst.reasons.length ? `, ${route.worst.reasons.join(", ")}` : ""}), en pointillés orange.
         </Text>
       )}
+      <Pressable style={styles.start} onPress={onStart} accessibilityRole="button">
+        <Ionicons name="navigate" size={18} color="#FFFFFF" />
+        <Text style={styles.startText}>Démarrer</Text>
+      </Pressable>
       <Text style={styles.attribution}>Rues {attribution}</Text>
     </View>
   );
 }
 
-const formatDistance = (m: number) => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`);
-
 const styles = StyleSheet.create({
-  root: { gap: 6 },
+  root: { gap: 8 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  title: { color: colors.text, fontSize: 16, fontWeight: "700" },
-  cards: { gap: 8, paddingVertical: 2 },
-  card: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    minWidth: 120,
-  },
-  cardLabel: { fontWeight: "700", fontSize: 13 },
-  cardTime: { color: colors.text, fontSize: 18, fontWeight: "700" },
-  muted: { color: colors.muted, fontSize: 12 },
-  reason: { color: colors.text, fontSize: 13 },
+  title: { color: colors.text, fontSize: 20, fontWeight: "700" },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: radius.button },
+  rowActive: { backgroundColor: colors.primarySoft },
+  swatch: { width: 5, alignSelf: "stretch", borderRadius: 3 },
+  flex: { flex: 1 },
+  rowLabel: { color: colors.text, fontSize: 16, fontWeight: "600" },
+  rowSub: { color: colors.muted, fontSize: 13 },
+  time: { color: colors.text, fontSize: 17, fontWeight: "700", fontVariant: ["tabular-nums"] },
   warning: { color: "#B45309", fontSize: 13 },
+  start: {
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.primary,
+    borderRadius: radius.button,
+    paddingVertical: 13,
+  },
+  startText: { color: "#FFFFFF", fontSize: 17, fontWeight: "600" },
   attribution: { color: colors.muted, fontSize: 10, textAlign: "right" },
 });

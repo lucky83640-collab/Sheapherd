@@ -62,5 +62,6 @@ Sur un téléphone (même Wi-Fi que l'ordinateur), l'app trouve toute seule l'ad
 - [Niveaux de vigilance](docs/VIGILANCE.md)
 - [Navigation sûre](docs/NAVIGATION.md)
 - [Tester sur téléphone](docs/TESTER-SUR-TELEPHONE.md)
+- [Style de l'app (façon Kamto)](docs/DESIGN.md)
 - [Abonnements et récompenses](docs/ABONNEMENT-RECOMPENSES.md)
 - [Aspects légaux et sécurité](docs/LEGAL-SECURITE.md)

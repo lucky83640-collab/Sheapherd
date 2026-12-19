@@ -17,8 +17,8 @@ export function UserLocationMarker({ position }: { position: UserPosition }) {
         <Circle
           center={coordinate}
           radius={position.accuracy}
-          fillColor="rgba(62, 79, 184, 0.12)"
-          strokeColor="rgba(62, 79, 184, 0.35)"
+          fillColor="rgba(25, 118, 210, 0.12)"
+          strokeColor="rgba(25, 118, 210, 0.35)"
           strokeWidth={1}
           zIndex={1}
         />
@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 26,
     borderLeftColor: "transparent",
     borderRightColor: "transparent",
-    borderBottomColor: "rgba(62, 79, 184, 0.45)",
+    borderBottomColor: "rgba(25, 118, 210, 0.45)",
   },
   halo: {
     width: 22,
@@ -73,5 +73,5 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     elevation: 3,
   },
-  dot: { width: 15, height: 15, borderRadius: 7.5, backgroundColor: colors.primary },
+  dot: { width: 15, height: 15, borderRadius: 7.5, backgroundColor: colors.walker },
 });
