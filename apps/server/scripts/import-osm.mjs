@@ -147,9 +147,9 @@ for (const w of ways.values()) {
   const before = edges.length;
   const keptEdges = edges.filter(([a]) => remap[a] >= 0).map(([a, b, ...rest]) => [remap[a], remap[b], ...rest]);
   edges.length = 0;
-  edges.push(...keptEdges);
+  for (const e of keptEdges) edges.push(e);
   nodes.length = 0;
-  nodes.push(...kept);
+  for (const x of kept) nodes.push(x);
   console.log(`Composante principale : ${edges.length} tronçons gardés sur ${before}`);
 }
 
