@@ -1,27 +1,235 @@
 {
   "city": "Marseille",
-  "demo": true,
-  "note": "Taux FICTIFS en attendant l'import de la base communale SSMSI (data.gouv.fr, Licence Ouverte 2.0). Centres d'arrondissement approximatifs, en attendant les contours officiels. Ne pas publier tel quel.",
+  "demo": false,
+  "note": "Indice SSMSI 2023-2025 (moyenne géométrique des ratios à la médiane des arrondissements, taux pour 1 000 habitants) : Violences physiques hors cadre familial, Violences sexuelles, Vols violents sans arme. Centres d'arrondissement approximatifs, en attendant les contours officiels.",
   "source": {
-    "label": "SSMSI, base communale de la délinquance enregistrée (démo)",
+    "label": "SSMSI, délinquance enregistrée 2023-2025 par arrondissement",
     "url": "https://www.data.gouv.fr/datasets/bases-statistiques-communale-departementale-et-regionale-de-la-delinquance-enregistree-par-la-police-et-la-gendarmerie-nationales"
   },
   "areas": [
-    { "code": "13201", "name": "1er arrondissement", "center": [43.3000, 5.3840], "rate": 14.0 },
-    { "code": "13202", "name": "2e arrondissement", "center": [43.3120, 5.3660], "rate": 9.0 },
-    { "code": "13203", "name": "3e arrondissement", "center": [43.3120, 5.3820], "rate": 8.0 },
-    { "code": "13204", "name": "4e arrondissement", "center": [43.3060, 5.4000], "rate": 6.0 },
-    { "code": "13205", "name": "5e arrondissement", "center": [43.2930, 5.3980], "rate": 6.5 },
-    { "code": "13206", "name": "6e arrondissement", "center": [43.2880, 5.3800], "rate": 10.0 },
-    { "code": "13207", "name": "7e arrondissement", "center": [43.2830, 5.3580], "rate": 5.0 },
-    { "code": "13208", "name": "8e arrondissement", "center": [43.2430, 5.3750], "rate": 4.5 },
-    { "code": "13209", "name": "9e arrondissement", "center": [43.2450, 5.4200], "rate": 3.5 },
-    { "code": "13210", "name": "10e arrondissement", "center": [43.2750, 5.4250], "rate": 4.0 },
-    { "code": "13211", "name": "11e arrondissement", "center": [43.2900, 5.4800], "rate": 3.5 },
-    { "code": "13212", "name": "12e arrondissement", "center": [43.3100, 5.4400], "rate": 3.5 },
-    { "code": "13213", "name": "13e arrondissement", "center": [43.3500, 5.4300], "rate": 5.0 },
-    { "code": "13214", "name": "14e arrondissement", "center": [43.3450, 5.3900], "rate": 6.0 },
-    { "code": "13215", "name": "15e arrondissement", "center": [43.3600, 5.3600], "rate": 6.0 },
-    { "code": "13216", "name": "16e arrondissement", "center": [43.3600, 5.3150], "rate": 4.0 }
+    {
+      "code": "13201",
+      "name": "1er arrondissement",
+      "center": [
+        43.3,
+        5.384
+      ],
+      "rate": 3.84,
+      "detail": {
+        "Violences physiques hors cadre familial": 15.27,
+        "Violences sexuelles": 5.04,
+        "Vols violents sans arme": 14.63
+      }
+    },
+    {
+      "code": "13202",
+      "name": "2e arrondissement",
+      "center": [
+        43.312,
+        5.366
+      ],
+      "rate": 2.02,
+      "detail": {
+        "Violences physiques hors cadre familial": 9.53,
+        "Violences sexuelles": 2.52,
+        "Vols violents sans arme": 6.82
+      }
+    },
+    {
+      "code": "13203",
+      "name": "3e arrondissement",
+      "center": [
+        43.312,
+        5.382
+      ],
+      "rate": 1.3,
+      "detail": {
+        "Violences physiques hors cadre familial": 6.5,
+        "Violences sexuelles": 1.96,
+        "Vols violents sans arme": 3.44
+      }
+    },
+    {
+      "code": "13204",
+      "name": "4e arrondissement",
+      "center": [
+        43.306,
+        5.4
+      ],
+      "rate": 1.03,
+      "detail": {
+        "Violences physiques hors cadre familial": 3.71,
+        "Violences sexuelles": 2.13,
+        "Vols violents sans arme": 2.76
+      }
+    },
+    {
+      "code": "13205",
+      "name": "5e arrondissement",
+      "center": [
+        43.293,
+        5.398
+      ],
+      "rate": 1.04,
+      "detail": {
+        "Violences physiques hors cadre familial": 3.83,
+        "Violences sexuelles": 2.16,
+        "Vols violents sans arme": 2.68
+      }
+    },
+    {
+      "code": "13206",
+      "name": "6e arrondissement",
+      "center": [
+        43.288,
+        5.38
+      ],
+      "rate": 1.65,
+      "detail": {
+        "Violences physiques hors cadre familial": 5.97,
+        "Violences sexuelles": 2.47,
+        "Vols violents sans arme": 6
+      }
+    },
+    {
+      "code": "13207",
+      "name": "7e arrondissement",
+      "center": [
+        43.283,
+        5.358
+      ],
+      "rate": 0.99,
+      "detail": {
+        "Violences physiques hors cadre familial": 3.71,
+        "Violences sexuelles": 1.75,
+        "Vols violents sans arme": 2.94
+      }
+    },
+    {
+      "code": "13208",
+      "name": "8e arrondissement",
+      "center": [
+        43.243,
+        5.375
+      ],
+      "rate": 1.03,
+      "detail": {
+        "Violences physiques hors cadre familial": 4.31,
+        "Violences sexuelles": 1.62,
+        "Vols violents sans arme": 3.06
+      }
+    },
+    {
+      "code": "13209",
+      "name": "9e arrondissement",
+      "center": [
+        43.245,
+        5.42
+      ],
+      "rate": 0.57,
+      "detail": {
+        "Violences physiques hors cadre familial": 3.15,
+        "Violences sexuelles": 1.23,
+        "Vols violents sans arme": 0.96
+      }
+    },
+    {
+      "code": "13210",
+      "name": "10e arrondissement",
+      "center": [
+        43.275,
+        5.425
+      ],
+      "rate": 0.63,
+      "detail": {
+        "Violences physiques hors cadre familial": 3.09,
+        "Violences sexuelles": 1.35,
+        "Vols violents sans arme": 1.2
+      }
+    },
+    {
+      "code": "13211",
+      "name": "11e arrondissement",
+      "center": [
+        43.29,
+        5.48
+      ],
+      "rate": 0.66,
+      "detail": {
+        "Violences physiques hors cadre familial": 3.2,
+        "Violences sexuelles": 1.21,
+        "Vols violents sans arme": 1.44
+      }
+    },
+    {
+      "code": "13212",
+      "name": "12e arrondissement",
+      "center": [
+        43.31,
+        5.44
+      ],
+      "rate": 0.47,
+      "detail": {
+        "Violences physiques hors cadre familial": 1.66,
+        "Violences sexuelles": 1.08,
+        "Vols violents sans arme": 1.18
+      }
+    },
+    {
+      "code": "13213",
+      "name": "13e arrondissement",
+      "center": [
+        43.35,
+        5.43
+      ],
+      "rate": 0.73,
+      "detail": {
+        "Violences physiques hors cadre familial": 3.61,
+        "Violences sexuelles": 1.22,
+        "Vols violents sans arme": 1.77
+      }
+    },
+    {
+      "code": "13214",
+      "name": "14e arrondissement",
+      "center": [
+        43.345,
+        5.39
+      ],
+      "rate": 1.13,
+      "detail": {
+        "Violences physiques hors cadre familial": 6.31,
+        "Violences sexuelles": 1.97,
+        "Vols violents sans arme": 2.31
+      }
+    },
+    {
+      "code": "13215",
+      "name": "15e arrondissement",
+      "center": [
+        43.36,
+        5.36
+      ],
+      "rate": 1.18,
+      "detail": {
+        "Violences physiques hors cadre familial": 6.44,
+        "Violences sexuelles": 1.84,
+        "Vols violents sans arme": 2.76
+      }
+    },
+    {
+      "code": "13216",
+      "name": "16e arrondissement",
+      "center": [
+        43.36,
+        5.315
+      ],
+      "rate": 1,
+      "detail": {
+        "Violences physiques hors cadre familial": 5.91,
+        "Violences sexuelles": 1.28,
+        "Vols violents sans arme": 2.63
+      }
+    }
   ]
 }

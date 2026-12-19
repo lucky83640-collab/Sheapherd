@@ -25,9 +25,12 @@ Règles :
 
 ## Données
 
-- `apps/server/data/marseille.json` : arrondissements, centre approximatif et taux.
-  **Les taux actuels sont fictifs (`"demo": true`)**, l'API renvoie `demo: true` et l'app affiche « Données de démo ».
-  À remplacer par l'import SSMSI (catégories : violences physiques hors cadre familial, violences sexuelles, vols avec violence).
+- `apps/server/data/marseille.json` : arrondissements, centre approximatif et indice SSMSI 2023-2025.
+  Mise à jour : `node apps/server/scripts/import-ssmsi.mjs <base-communale.csv.gz>` (fichier « COM … csv compressé » sur data.gouv.fr).
+  Indicateurs : violences physiques hors cadre familial, violences sexuelles, vols violents sans arme. Comme leurs unités
+  diffèrent, on ne les additionne pas : indice = moyenne géométrique des ratios à la médiane des arrondissements.
+  Limite connue : les taux sont rapportés aux habitants, ce qui gonfle l'hypercentre (1er, 2e, 6e) où passent beaucoup
+  de visiteurs. Le plafond du prior (×1,4) limite cet effet.
 - `apps/server/data/marseille-eclairage.json` (optionnel) : tableau `[[lat, lng], …]` des points lumineux.
   Absent : l'éclairage est neutre.
 - Les arrondissements sont attribués par centre le plus proche, en attendant les contours officiels.

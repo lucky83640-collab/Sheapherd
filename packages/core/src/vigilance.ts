@@ -30,7 +30,7 @@ export const VIGILANCE_LABELS: Record<VigilanceLevel, string> = {
 export interface AreaPrior {
   code: string;
   name: string;
-  /** Faits pour 1 000 habitants sur les catégories retenues. */
+  /** Taux relatif de l'arrondissement (indice SSMSI, 1 = arrondissement médian). */
   rate: number;
 }
 

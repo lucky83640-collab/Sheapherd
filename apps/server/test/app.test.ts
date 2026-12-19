@@ -47,7 +47,7 @@ describe("Vigilance", () => {
     const res = await request(app).get("/vigilance").query(vieuxPort);
     expect(res.status).toBe(200);
     expect(res.body.cells.length).toBeGreaterThan(10);
-    expect(res.body.demo).toBe(true);
+    expect(res.body.sources[0].label).toMatch(/SSMSI/);
     const cell = res.body.cells[0];
     expect(cell.h3).toMatch(/^89/);
     expect(cell.polygon.length).toBeGreaterThanOrEqual(5);
