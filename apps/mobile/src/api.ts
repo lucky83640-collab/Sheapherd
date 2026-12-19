@@ -1,6 +1,20 @@
 import Constants from "expo-constants";
 
-const API_URL: string = (Constants.expoConfig?.extra as { apiUrl?: string } | undefined)?.apiUrl ?? "http://localhost:4000";
+/**
+ * Adresse de l'API.
+ * - En développement (Expo Go), on réutilise l'adresse IP de l'ordinateur qui fait tourner Expo :
+ *   le téléphone ne peut pas joindre « localhost », qui désigne le téléphone lui-même.
+ * - Sinon, `extra.apiUrl` dans app.json.
+ */
+function resolveApiUrl(): string {
+  const configured = (Constants.expoConfig?.extra as { apiUrl?: string } | undefined)?.apiUrl;
+  const devHost = Constants.expoConfig?.hostUri?.split(":")[0];
+  const isLocal = !configured || /localhost|127\.0\.0\.1/.test(configured);
+  if (__DEV__ && devHost && isLocal) return `http://${devHost}:4000`;
+  return configured ?? "http://localhost:4000";
+}
+
+const API_URL = resolveApiUrl();
 
 export interface LatLng {
   lat: number;

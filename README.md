@@ -36,7 +36,7 @@ npm install
 npx expo start      # scanner le QR code avec Expo Go
 ```
 
-Sur un téléphone, remplace `apiUrl` dans `apps/mobile/app.json` par l'adresse IP de ton ordinateur (par exemple `http://192.168.1.20:4000`).
+Sur un téléphone (même Wi-Fi que l'ordinateur), l'app trouve toute seule l'adresse du serveur. Pas à pas : [docs/TESTER-SUR-TELEPHONE.md](docs/TESTER-SUR-TELEPHONE.md).
 
 ## API
 
@@ -44,6 +44,7 @@ Sur un téléphone, remplace `apiUrl` dans `apps/mobile/app.json` par l'adresse 
 |---|---|---|
 | GET | `/zones` | Zones avec score et niveau de danger |
 | GET | `/zones/at?lat=&lng=` | Niveau de danger à une position |
+| GET | `/vigilance?south=&west=&north=&east=&night=` | Niveaux de vigilance sur la grille H3 (Marseille) |
 | GET / POST | `/incidents` | Lire ou créer un signalement |
 | GET | `/route?from=&to=&night=true` | Itinéraire le plus sûr |
 | GET | `/plans` | Offres d'abonnement |
@@ -57,5 +58,7 @@ Sur un téléphone, remplace `apiUrl` dans `apps/mobile/app.json` par l'adresse 
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Feuille de route](docs/ROADMAP.md)
+- [Niveaux de vigilance](docs/VIGILANCE.md)
+- [Tester sur téléphone](docs/TESTER-SUR-TELEPHONE.md)
 - [Abonnements et récompenses](docs/ABONNEMENT-RECOMPENSES.md)
 - [Aspects légaux et sécurité](docs/LEGAL-SECURITE.md)
