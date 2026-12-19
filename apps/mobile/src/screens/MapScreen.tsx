@@ -1,88 +1,555 @@
-import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from "react-native";
-import MapView, { Polygon, Polyline } from "react-native-maps";
-import { api, type Route, type Zone } from "../api";
-import { colors, dangerColors } from "../theme";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, Vibration, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import MapView, { Marker, Polygon, Polyline, type LatLng as MapLatLng, type Region } from "react-native-maps";
+import { api, type ItinerariesResponse, type LatLng, type VigilanceCell, type VigilanceResponse } from "../api";
+import { Glass } from "../components/Glass";
+import { MapControl } from "../components/MapControl";
+import { ROUTE_COLORS, RoutePanel, formatDistance } from "../components/RoutePanel";
+import { ZoneToast } from "../components/ZoneToast";
+import { SearchBar } from "../components/SearchBar";
+import type { Place } from "../geocoding";
+import { UserLocationMarker } from "../components/UserLocationMarker";
+import { pointInPolygon, remainingDistance } from "../geo";
+import { useUserLocation } from "../location/useUserLocation";
+import { WALK_M_PER_MIN, colors, radius, vigilanceFill, vigilanceSolid } from "../theme";
 
 const toCoord = (p: { lat: number; lng: number }) => ({ latitude: p.lat, longitude: p.lng });
 
+/** Région affichée tant qu'on n'a pas la position (démo : Vieux-Port, Marseille). */
+const DEFAULT_REGION = { latitude: 43.2965, longitude: 5.377, latitudeDelta: 0.012, longitudeDelta: 0.012 };
+
+/** off : carte libre. follow : la carte suit le point bleu. compass : elle suit et tourne avec la direction. */
+type FollowMode = "off" | "follow" | "compass";
+
+const FOLLOW_ZOOM = 17;
+/** Au-delà de ce zoom arrière, on n'affiche plus la grille (trop de cellules). */
+const MAX_GRID_DELTA = 0.06;
+
 export function MapScreen() {
-  const [zones, setZones] = useState<Zone[]>([]);
-  const [route, setRoute] = useState<Route | null>(null);
+  const mapRef = useRef<MapView>(null);
+  const insets = useSafeAreaInsets();
+  const [showVigilance, setShowVigilance] = useState(true);
+  /** Navigation en cours (après « Démarrer »). */
+  const [navigating, setNavigating] = useState(false);
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const [destinationLabel, setDestinationLabel] = useState<string | null>(null);
+  const location = useUserLocation();
+  const { position } = location;
+
+  const [vigilance, setVigilance] = useState<VigilanceResponse | null>(null);
+  const [selected, setSelected] = useState<VigilanceCell | null>(null);
+  const [region, setRegion] = useState<Region>(DEFAULT_REGION);
+  const [destination, setDestination] = useState<LatLng | null>(null);
+  const [itineraries, setItineraries] = useState<ItinerariesResponse | null>(null);
+  const [selectedRoute, setSelectedRoute] = useState(0);
+  const [routing, setRouting] = useState(false);
+  /** Départ utilisé quand la position n'est pas disponible : centre de la carte au moment de l'appui long. */
+  const [fallbackOrigin, setFallbackOrigin] = useState<LatLng | null>(null);
   const [night, setNight] = useState(new Date().getHours() >= 20 || new Date().getHours() < 7);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [follow, setFollow] = useState<FollowMode>("follow");
+  const centeredOnce = useRef(false);
+
+  const tooFar = region.latitudeDelta > MAX_GRID_DELTA;
+
+  // Charge les cellules de vigilance de la zone visible (attend que la carte soit immobile).
+  useEffect(() => {
+    if (tooFar) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      setLoading(true);
+      const bbox = {
+        south: region.latitude - region.latitudeDelta / 2,
+        north: region.latitude + region.latitudeDelta / 2,
+        west: region.longitude - region.longitudeDelta / 2,
+        east: region.longitude + region.longitudeDelta / 2,
+      };
+      api
+        .vigilance(bbox, night)
+        .then((v) => {
+          if (cancelled) return;
+          setVigilance(v);
+          setError(null);
+        })
+        .catch((e: Error) => !cancelled && setError(e.message))
+        .finally(() => !cancelled && setLoading(false));
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [region, night, tooFar]);
+
+  const cells = useMemo(() => (tooFar ? [] : vigilance?.cells ?? []), [tooFar, vigilance]);
+
+  // La caméra suit l'utilisateur tant qu'il n'a pas déplacé la carte à la main.
+  useEffect(() => {
+    if (!position || !mapRef.current) return;
+    if (follow === "off" && centeredOnce.current) return;
+    mapRef.current.animateCamera(
+      {
+        center: toCoord(position),
+        heading: follow === "compass" ? position.heading ?? 0 : 0,
+        pitch: follow === "compass" ? 45 : 0,
+        ...(centeredOnce.current ? {} : { zoom: FOLLOW_ZOOM }),
+      },
+      { duration: centeredOnce.current ? 400 : 800 },
+    );
+    centeredOnce.current = true;
+  }, [position, follow]);
+
+  /** Cellule de vigilance où se trouve l'utilisateur. */
+  const currentCell = useMemo(
+    () => (position ? vigilance?.cells.find((c) => pointInPolygon(position, c.polygon)) : undefined),
+    [position, vigilance],
+  );
+
+  const onLocatePress = () => {
+    if (location.status !== "watching") return void location.start();
+    setFollow((f) => (f === "follow" ? "compass" : "follow"));
+    if (position) {
+      mapRef.current?.animateCamera({ center: toCoord(position), zoom: FOLLOW_ZOOM }, { duration: 400 });
+    }
+  };
+
+  // Appui long sur la carte : destination. Départ : ma position, sinon le centre de la carte.
+  const onLongPress = (coordinate: MapLatLng) => {
+    setSelected(null);
+    setDestination({ lat: coordinate.latitude, lng: coordinate.longitude });
+    setDestinationLabel("Point choisi sur la carte");
+    setFallbackOrigin({ lat: region.latitude, lng: region.longitude });
+    setNavigating(false);
+  };
+
+  const onPickPlace = (place: Place) => {
+    setSelected(null);
+    setDestination(place.position);
+    setDestinationLabel(place.label);
+    setFallbackOrigin({ lat: region.latitude, lng: region.longitude });
+    setNavigating(false);
+  };
+
+  const origin: LatLng | null = position ? { lat: position.lat, lng: position.lng } : fallbackOrigin;
+  // Le départ n'est recalculé que si l'on s'est déplacé d'environ 50 m, pas à chaque position GPS.
+  const originKey = origin ? `${origin.lat.toFixed(3)},${origin.lng.toFixed(3)}` : null;
 
   useEffect(() => {
+    // Pendant la navigation, on garde le tracé choisi au lieu de le recalculer à chaque pas.
+    if (!destination || !origin || navigating) return;
+    let cancelled = false;
+    setRouting(true);
     api
-      .zones()
-      .then(setZones)
-      .catch((e: Error) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, []);
+      .itineraries(origin, destination, night)
+      .then((r) => {
+        if (cancelled) return;
+        setItineraries(r);
+        // Sélectionne d'office le tracé recommandé.
+        setSelectedRoute(Math.max(0, r.routes.findIndex((x) => x.profiles.includes("recommande"))));
+        setError(null);
+        setFollow("off");
+        mapRef.current?.fitToCoordinates(
+          r.routes.flatMap((x) => x.positions.map(toCoord)),
+          { edgePadding: { top: insets.top + 90, right: 70, bottom: 380, left: 40 }, animated: true },
+        );
+      })
+      .catch((e: Error) => {
+        if (cancelled) return;
+        setItineraries(null);
+        setError(e.message);
+      })
+      .finally(() => !cancelled && setRouting(false));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [destination, originKey, night]);
 
-  // Démo : itinéraire entre deux points du graphe d'exemple.
-  const findRoute = () => {
-    api.route("n1", "n4", night).then(setRoute).catch((e: Error) => setError(e.message));
+  const clearRoute = () => {
+    setDestination(null);
+    setDestinationLabel(null);
+    setItineraries(null);
+    setNavigating(false);
   };
+
+  const startNavigation = () => {
+    setNavigating(true);
+    if (location.status === "watching") setFollow("compass");
+    else void location.start();
+  };
+
+  // Alerte façon notification quand le niveau de vigilance change sous nos pieds.
+  const lastLevel = useRef<number | null>(null);
+  useEffect(() => {
+    if (!currentCell) return;
+    const prev = lastLevel.current;
+    lastLevel.current = currentCell.level;
+    if (prev === null || prev === currentCell.level) return;
+    const place = currentCell.quartier ? ` (${currentCell.quartier})` : "";
+    if (currentCell.level >= 2 && currentCell.level > prev) {
+      setToast({ id: Date.now(), text: `Tu entres dans une zone de ${currentCell.label.toLowerCase()}${place}.` });
+      if (currentCell.level >= 3) Vibration.vibrate(400);
+    } else if (currentCell.level < 2 && prev >= 2) {
+      setToast({ id: Date.now(), text: `Tu quittes la zone de vigilance${place}.` });
+    }
+  }, [currentCell]);
+  const following = follow !== "off" && location.status === "watching";
+  const routes = itineraries?.routes ?? [];
+  const activeRoute = routes[selectedRoute];
+  const remaining = navigating && activeRoute ? remainingDistance(activeRoute.positions, position ?? null) : 0;
+  const levelColor = vigilanceSolid[currentCell?.level ?? 0];
+
+  // Arrivée : à moins de 25 m de la fin du trajet.
+  useEffect(() => {
+    if (navigating && position && activeRoute && remaining < 25) {
+      setToast({ id: Date.now(), text: "Tu es arrivé·e à destination." });
+      clearRoute();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navigating, remaining]);
 
   return (
     <View style={styles.root}>
       <MapView
+        ref={mapRef}
         style={StyleSheet.absoluteFill}
-        initialRegion={{ latitude: 43.2965, longitude: 5.377, latitudeDelta: 0.012, longitudeDelta: 0.012 }}
-        showsUserLocation
+        initialRegion={DEFAULT_REGION}
+        showsCompass={false}
+        showsMyLocationButton={false}
+        showsPointsOfInterests={false}
+        toolbarEnabled={false}
+        onPanDrag={() => setFollow("off")}
+        onRegionChangeComplete={setRegion}
+        onPress={() => setSelected(null)}
+        onLongPress={(e) => onLongPress(e.nativeEvent.coordinate)}
       >
-        {zones.map((z) => (
-          <Polygon
-            key={z.id}
-            coordinates={z.polygon.map(toCoord)}
-            fillColor={dangerColors[z.dangerLevel]}
-            strokeColor="rgba(0,0,0,0.2)"
+        {showVigilance &&
+          cells
+            .filter((c) => c.level > 0)
+            .map((c) => (
+              <Polygon
+                key={c.h3}
+                coordinates={c.polygon.map(toCoord)}
+                fillColor={vigilanceFill[c.level]}
+                strokeColor={selected?.h3 === c.h3 ? colors.text : "rgba(255,255,255,0.35)"}
+                strokeWidth={selected?.h3 === c.h3 ? 2 : 1}
+                tappable
+                onPress={() => setSelected(c)}
+              />
+            ))}
+        {routes.map((r, i) =>
+          i === selectedRoute ? null : (
+            <Polyline
+              key={r.profile}
+              coordinates={r.positions.map(toCoord)}
+              strokeColor="rgba(107,107,118,0.5)"
+              strokeWidth={5}
+              tappable
+              onPress={() => setSelectedRoute(i)}
+              zIndex={2}
+            />
+          ),
+        )}
+        {activeRoute && (
+          <>
+            {/* Liseré blanc sous le tracé pour qu'il ressorte sur la carte. */}
+            <Polyline coordinates={activeRoute.positions.map(toCoord)} strokeColor="#FFFFFF" strokeWidth={10} zIndex={3} />
+            <Polyline
+              coordinates={activeRoute.positions.map(toCoord)}
+              strokeColor={ROUTE_COLORS[activeRoute.profile]}
+              strokeWidth={6}
+              zIndex={4}
+            />
+          </>
+        )}
+        {activeRoute?.worst && (
+          <Polyline
+            coordinates={activeRoute.worst.positions.map(toCoord)}
+            strokeColor="#F59E0B"
+            strokeWidth={6}
+            lineDashPattern={[8, 6]}
+            zIndex={5}
           />
-        ))}
-        {route && <Polyline coordinates={route.positions.map(toCoord)} strokeColor={colors.primary} strokeWidth={5} />}
+        )}
+        {destination && (
+          <Marker coordinate={toCoord(destination)} anchor={{ x: 0.5, y: 1 }} title={destinationLabel ?? "Destination"}>
+            <View style={styles.pin}>
+              <Ionicons name="flag" size={16} color="#FFFFFF" />
+            </View>
+            <View style={styles.pinTip} />
+          </Marker>
+        )}
+        {position && <UserLocationMarker position={position} />}
       </MapView>
 
-      <View style={styles.panel}>
-        {loading && <ActivityIndicator />}
-        {error && <Text style={styles.error}>{error}</Text>}
-        {route && (
-          <Text style={styles.info}>
-            Itinéraire sûr : {Math.round(route.lengthMeters)} m, sécurité {route.safetyScore}/100
-          </Text>
+      {/* En haut : « Où aller ? », ou le bandeau de navigation. */}
+      <View style={[styles.top, { top: insets.top + 8 }]} pointerEvents="box-none">
+        {navigating && activeRoute ? (
+          <Glass rounded={22}>
+            <View style={styles.banner}>
+              <View>
+                <Text style={styles.bannerDist}>{formatDistance(remaining)}</Text>
+                <Text style={styles.bannerEta}>
+                  {Math.max(1, Math.round(remaining / WALK_M_PER_MIN))} min restantes
+                </Text>
+              </View>
+              <Pressable style={styles.stop} onPress={clearRoute} accessibilityRole="button">
+                <Text style={styles.stopText}>Arrêter</Text>
+              </Pressable>
+            </View>
+          </Glass>
+        ) : (
+          <SearchBar
+            dotColor={levelColor}
+            near={origin ?? undefined}
+            destinationLabel={destination ? destinationLabel : null}
+            onPick={onPickPlace}
+            onClear={clearRoute}
+          />
         )}
-        <View style={styles.row}>
-          <Text style={styles.info}>Mode nuit</Text>
-          <Switch value={night} onValueChange={setNight} />
+        {location.status !== "watching" && location.status !== "requesting" && (
+          <LocationConsentCard
+            status={location.status}
+            onAccept={location.start}
+            onOpenSettings={location.openSettings}
+          />
+        )}
+      </View>
+
+      <ZoneToast message={toast} top={insets.top + 4} />
+
+      {/* En bas : légende à gauche, boutons à droite ; au-dessus, la carte des trajets ou d'une zone. */}
+      <View style={styles.bottom} pointerEvents="box-none">
+        <View style={styles.bottomRow} pointerEvents="box-none">
+          {!selected && !(itineraries && routes.length > 0 && !navigating) ? (
+            <Glass>
+              <View style={styles.legend}>
+                <LegendRow color={colors.walker} label="Ma position" />
+                {currentCell && position ? (
+                  <LegendRow
+                    color={levelColor}
+                    label={`Ici : ${currentCell.label.replace("Vigilance ", "").toLowerCase()}`}
+                  />
+                ) : null}
+                {showVigilance && !tooFar && (
+                  <>
+                    <LegendRow color={vigilanceSolid[2]} label="Vigilance modérée" />
+                    <LegendRow color={vigilanceSolid[4]} label="Vigilance élevée" />
+                  </>
+                )}
+                {activeRoute && <LegendRow color={ROUTE_COLORS[activeRoute.profile]} label={activeRoute.label} />}
+                {tooFar && showVigilance && <Text style={styles.legendHint}>Zoome pour voir les zones</Text>}
+                {(loading || routing) && <ActivityIndicator size="small" color={colors.primary} />}
+              </View>
+            </Glass>
+          ) : (
+            <View />
+          )}
+          <View style={styles.ctrls}>
+            <MapControl
+              primary
+              icon={follow === "compass" ? "compass" : following ? "navigate" : "navigate-outline"}
+              label={follow === "compass" ? "Suivre ma position sans boussole" : "Me recentrer"}
+              busy={location.status === "requesting"}
+              onPress={onLocatePress}
+            />
+            {navigating ? (
+              <MapControl icon="close" label="Arrêter la navigation" onPress={clearRoute} />
+            ) : (
+              <MapControl
+                icon={showVigilance ? "layers" : "layers-outline"}
+                label={showVigilance ? "Masquer les zones de vigilance" : "Afficher les zones de vigilance"}
+                selected={showVigilance}
+                onPress={() => setShowVigilance((v) => !v)}
+              />
+            )}
+            <MapControl
+              icon={night ? "moon" : "sunny-outline"}
+              label={night ? "Mode nuit activé" : "Mode jour activé"}
+              selected={night}
+              onPress={() => setNight((n) => !n)}
+            />
+          </View>
         </View>
-        <Pressable style={styles.button} onPress={findRoute} accessibilityRole="button">
-          <Text style={styles.buttonText}>Trouver l'itinéraire le plus sûr</Text>
-        </Pressable>
+
+        {(selected || (itineraries && routes.length > 0 && !navigating) || error) && (
+          <Glass rounded={22} style={styles.card}>
+            <View style={styles.cardInner}>
+              {selected ? (
+                <CellDetails cell={selected} response={vigilance} onClose={() => setSelected(null)} />
+              ) : itineraries && routes.length > 0 && !navigating ? (
+                <RoutePanel
+                  routes={routes}
+                  selected={selectedRoute}
+                  onSelect={setSelectedRoute}
+                  onClose={clearRoute}
+                  onStart={startNavigation}
+                  attribution={itineraries.attribution}
+                  night={night}
+                />
+              ) : null}
+              {error && <Text style={styles.error}>{error}</Text>}
+            </View>
+          </Glass>
+        )}
       </View>
     </View>
   );
 }
 
+function LegendRow({ color, label }: { color: string; label: string }) {
+  return (
+    <View style={styles.legendItem}>
+      <View style={[styles.legendDot, { backgroundColor: color }]} />
+      <Text style={styles.legendText}>{label}</Text>
+    </View>
+  );
+}
+
+function CellDetails({
+  cell,
+  response,
+  onClose,
+}: {
+  cell: VigilanceCell;
+  response: VigilanceResponse | null;
+  onClose: () => void;
+}) {
+  return (
+    <View style={styles.details}>
+      <View style={styles.row}>
+        <View style={styles.legendItem}>
+          <View style={[styles.legendSwatch, { backgroundColor: vigilanceSolid[cell.level] }]} />
+          <Text style={styles.detailsTitle}>{cell.label}</Text>
+        </View>
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={10}>
+          <Text style={styles.muted}>✕</Text>
+        </Pressable>
+      </View>
+      <Text style={styles.muted}>
+        {[cell.quartier, cell.area, response?.night ? "de nuit" : "de jour"].filter(Boolean).join(" · ")}
+      </Text>
+      {cell.factors.map((f) => (
+        <Text key={f.label} style={styles.info}>
+          {f.effect > 1 ? "▲" : f.effect < 1 ? "▼" : "•"} {f.label}
+        </Text>
+      ))}
+      <Text style={styles.sourcesTitle}>Sources</Text>
+      {response?.sources.map((s) => (
+        <Text
+          key={s.label}
+          style={[styles.source, s.url ? styles.link : null]}
+          onPress={s.url ? () => Linking.openURL(s.url!) : undefined}
+        >
+          {s.label}
+          {s.demo ? " (démo)" : ""}
+        </Text>
+      ))}
+      <Text style={styles.disclaimer}>
+        Un niveau de vigilance décrit un lieu à un moment, pas les personnes qui y vivent.
+      </Text>
+    </View>
+  );
+}
+
+function LocationConsentCard({
+  status,
+  onAccept,
+  onOpenSettings,
+}: {
+  status: ReturnType<typeof useUserLocation>["status"];
+  onAccept: () => void;
+  onOpenSettings: () => void;
+}) {
+  const blocked = status === "blocked";
+  const off = status === "unavailable";
+  return (
+    <Glass rounded={22}>
+    <View style={styles.consent}>
+      <Text style={styles.consentTitle}>
+        {off ? "La localisation est désactivée" : "Afficher ta position sur la carte ?"}
+      </Text>
+      <Text style={styles.consentText}>
+        {off
+          ? "Active la localisation dans les réglages du téléphone pour voir où tu es."
+          : "Sheapherd utilise ta position uniquement pendant que l'app est ouverte, pour te montrer les zones autour de toi. Elle reste sur ton téléphone : elle n'est ni envoyée ni enregistrée, sauf si tu déclenches un SOS ou un signalement."}
+      </Text>
+      <Pressable
+        style={styles.button}
+        onPress={blocked || off ? onOpenSettings : onAccept}
+        accessibilityRole="button"
+      >
+        <Text style={styles.buttonText}>{blocked || off ? "Ouvrir les réglages" : "Activer ma position"}</Text>
+      </Pressable>
+      {status === "denied" && <Text style={styles.consentHint}>Tu peux continuer sans : la carte reste utilisable.</Text>}
+    </View>
+    </Glass>
+  );
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  panel: {
-    position: "absolute",
-    left: 12,
-    right: 12,
-    bottom: 12,
-    backgroundColor: colors.background,
-    borderRadius: 14,
-    padding: 14,
-    gap: 10,
-    shadowColor: "#000",
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 4,
+  top: { position: "absolute", left: 10, right: 10, gap: 8 },
+  banner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 18,
+    paddingVertical: 16,
   },
+  bannerDist: { fontSize: 28, fontWeight: "700", color: colors.text, fontVariant: ["tabular-nums"] },
+  bannerEta: { fontSize: 17, color: colors.text, fontVariant: ["tabular-nums"] },
+  stop: { backgroundColor: colors.danger, borderRadius: radius.button, paddingHorizontal: 16, paddingVertical: 9 },
+  stopText: { color: "#FFFFFF", fontSize: 17, fontWeight: "600" },
+  bottom: { position: "absolute", left: 10, right: 10, bottom: 12, gap: 10 },
+  bottomRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
+  ctrls: { gap: 9 },
+  legend: { padding: 12, gap: 6, maxWidth: 220 },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: 7 },
+  legendDot: { width: 10, height: 10, borderRadius: 5 },
+  legendText: { color: colors.text, fontSize: 13 },
+  legendHint: { color: colors.muted, fontSize: 12 },
+  card: {},
+  cardInner: { padding: 16, gap: 8 },
+  pin: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 3,
+    borderColor: "#FFFFFF",
+  },
+  pinTip: {
+    alignSelf: "center",
+    width: 0,
+    height: 0,
+    borderLeftWidth: 6,
+    borderRightWidth: 6,
+    borderTopWidth: 8,
+    borderLeftColor: "transparent",
+    borderRightColor: "transparent",
+    borderTopColor: colors.primary,
+    marginTop: -2,
+  },
+  consent: { padding: 16, gap: 10 },
+  consentTitle: { color: colors.text, fontSize: 17, fontWeight: "700" },
+  consentText: { color: colors.muted, lineHeight: 20 },
+  consentHint: { color: colors.muted, fontSize: 12, textAlign: "center" },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   info: { color: colors.text },
+  muted: { color: colors.muted },
+  legendSwatch: { width: 12, height: 12, borderRadius: 6 },
+  details: { gap: 6 },
+  detailsTitle: { color: colors.text, fontSize: 20, fontWeight: "700" },
+  sourcesTitle: { color: colors.text, fontWeight: "600", marginTop: 4 },
+  source: { color: colors.muted, fontSize: 12 },
+  link: { textDecorationLine: "underline" },
+  disclaimer: { color: colors.muted, fontSize: 11, fontStyle: "italic" },
   error: { color: colors.danger },
-  button: { backgroundColor: colors.primary, borderRadius: 10, padding: 14, alignItems: "center" },
-  buttonText: { color: "#fff", fontWeight: "700" },
+  button: { backgroundColor: colors.primary, borderRadius: radius.button, padding: 13, alignItems: "center" },
+  buttonText: { color: "#fff", fontWeight: "600", fontSize: 17 },
 });
