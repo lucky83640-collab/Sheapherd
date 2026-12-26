@@ -28,7 +28,7 @@ l'efface. iOS garde le trousseau si on supprime l'app sans désactiver l'option 
 |---|---|
 | `apps/mobile/targets/widget/` | Widget SwiftUI, ajouté au projet Xcode par `@bacons/apple-targets` à chaque `expo prebuild` |
 | `apps/mobile/modules/zone-widget/` | Module natif : suivi en arrière-plan et partage de la dernière position |
-| `apps/mobile/src/components/WidgetSheet.tsx` | Explications et accord |
+| `apps/mobile/src/components/WidgetSettings.tsx` | Page « Widget » des réglages : explications et accord |
 | `apps/server/src/vigilance/widgetData.ts` | Prépare les données embarquées |
 
 Après un changement de données ou de formule : `npm run export:widget -w @sheapherd/server` (un test échoue si on l'oublie).

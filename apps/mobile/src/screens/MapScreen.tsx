@@ -20,13 +20,16 @@ import { ROUTE_COLORS, RoutePanel, formatDistance } from "../components/RoutePan
 import { ZoneToast } from "../components/ZoneToast";
 import { SearchBar } from "../components/SearchBar";
 import type { Place } from "../geocoding";
-import { WidgetSheet } from "../components/WidgetSheet";
 import { UserLocationMarker } from "../components/UserLocationMarker";
 import { distanceMeters, pointInPolygon } from "../geo";
 import { useUserLocation } from "../location/useUserLocation";
 import { ZoneWidget } from "../../modules/zone-widget";
 import { profileOf } from "../navigation/guidance";
 import { useGuidance } from "../navigation/useGuidance";
+import { LOCATION_PRIVACY } from "../privacy";
+import { SettingsSheet } from "../settings/SettingsSheet";
+import { zoneAlert } from "../settings/settings";
+import { useSettings } from "../settings/useSettings";
 import { isNight } from "../sun";
 import { useNow } from "../useNow";
 import { colors, radius, shadow, noDataFill, noDataSolid, vigilanceFill, vigilanceSolid } from "../theme";
@@ -53,7 +56,9 @@ const GRID_MARGIN = { lat: 0.0027, lng: 0.0037 };
 export function MapScreen() {
   const mapRef = useRef<MapView>(null);
   const insets = useSafeAreaInsets();
-  const [showVigilance, setShowVigilance] = useState(true);
+  const { settings, update: updateSettings } = useSettings();
+  const showVigilance = settings.showZones;
+  const [showSettings, setShowSettings] = useState(false);
   const [showSos, setShowSos] = useState(false);
   /** Navigation en cours (après « Démarrer »). */
   const [navigating, setNavigating] = useState(false);
@@ -63,7 +68,6 @@ export function MapScreen() {
   const [destinationLabel, setDestinationLabel] = useState<string | null>(null);
   const location = useUserLocation();
   const { position } = location;
-  const [showWidgetSheet, setShowWidgetSheet] = useState(false);
 
   // Tient le widget à jour pendant que l'app est ouverte (sans effet si l'option n'est pas activée).
   useEffect(() => {
@@ -248,14 +252,20 @@ export function MapScreen() {
     if (!currentCell || currentCell.level === null) return;
     const prev = lastLevel.current;
     lastLevel.current = currentCell.level;
-    if (prev === null || prev === currentCell.level) return;
+    const alert = zoneAlert(prev, currentCell.level, settings);
+    if (!alert) return;
     const name = currentCell.quartier ?? currentCell.area;
     const place = name ? ` (${name})` : "";
-    if (currentCell.level >= 2 && currentCell.level > prev) {
+    if (alert.kind === "enter") {
       setToast({ id: Date.now(), text: `Tu entres dans une zone de ${currentCell.label.toLowerCase()}${place}.` });
-      if (currentCell.level >= 3) Vibration.vibrate(400);
-    } else if (currentCell.level < 2 && prev >= 2) {
-      setToast({ id: Date.now(), text: `Tu quittes la zone de vigilance${place}.` });
+      if (alert.vibrate) Vibration.vibrate(400);
+    } else {
+      // Avec un seuil haut, on peut passer sous le seuil et rester dans une zone de vigilance.
+      const text =
+        currentCell.level >= 2
+          ? `Tu es maintenant en ${currentCell.label.toLowerCase()}${place}.`
+          : `Tu quittes la zone de vigilance${place}.`;
+      setToast({ id: Date.now(), text });
     }
   }, [currentCell]);
   const following = follow !== "off" && location.status === "watching";
@@ -403,14 +413,12 @@ export function MapScreen() {
         )}
       </View>
 
-      <WidgetSheet visible={showWidgetSheet} onClose={() => setShowWidgetSheet(false)} />
-
       <ZoneToast message={toast} top={navigating ? insets.top + topHeight + 16 : insets.top + 4} />
 
       {/* En bas : légende à gauche, boutons à droite ; au-dessus, la carte des trajets ou d'une zone. */}
       <View style={[styles.bottom, { bottom: insets.bottom + 8 }]} pointerEvents="box-none">
         <View style={styles.bottomRow} pointerEvents="box-none">
-          {!selected && !(itineraries && routes.length > 0 && !navigating) ? (
+          {settings.showLegend && !selected && !(itineraries && routes.length > 0 && !navigating) ? (
             <Glass>
               <View style={styles.legend}>
                 <LegendRow color={colors.walker} label="Ma position" />
@@ -466,12 +474,10 @@ export function MapScreen() {
                 icon={showVigilance ? "layers" : "layers-outline"}
                 label={showVigilance ? "Masquer les zones de vigilance" : "Afficher les zones de vigilance"}
                 selected={showVigilance}
-                onPress={() => setShowVigilance((v) => !v)}
+                onPress={() => updateSettings({ showZones: !showVigilance })}
               />
             )}
-            {ZoneWidget && !navigating && (
-              <MapControl icon="apps-outline" label="Widget de zone" onPress={() => setShowWidgetSheet(true)} />
-            )}
+            <MapControl icon="settings-sharp" label="Réglages" onPress={() => setShowSettings(true)} />
           </View>
         </View>
 
@@ -497,6 +503,14 @@ export function MapScreen() {
         )}
       </View>
 
+      <SettingsSheet
+        visible={showSettings}
+        onClose={() => setShowSettings(false)}
+        settings={settings}
+        onChange={updateSettings}
+        sources={vigilance?.sources ?? null}
+        onAskLocation={location.start}
+      />
       <SosSheet visible={showSos} onClose={() => setShowSos(false)} />
     </View>
   );
@@ -577,7 +591,7 @@ function LocationConsentCard({
       <Text style={styles.consentText}>
         {off
           ? "Active la localisation dans les réglages du téléphone pour voir où tu es."
-          : "Sheapherd utilise ta position pendant que l'app est ouverte, pour te montrer les zones autour de toi, et dans le widget si tu l'ajoutes. Notre serveur reçoit seulement la zone affichée sur la carte, ton point de départ quand tu demandes un trajet et ta position si tu t'en écartes, pour le recalculer. Il ne les enregistre pas. Un signalement envoie aussi ta position. Si tu actives la mise à jour du widget, ta dernière position est gardée sur ton téléphone, même app fermée."}
+          : LOCATION_PRIVACY}
       </Text>
       <Pressable
         style={styles.button}
