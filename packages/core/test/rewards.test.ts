@@ -10,7 +10,7 @@ import {
 } from "../src/index.js";
 
 const proof = (type: Proof["type"]): Proof => ({ type, reference: `ref-${type}`, verifiedBy: "m1", verifiedAt: "" });
-const ctx: RewardContext = { activeSubscribers: 10_000, subscriptionPriceCents: 499, alreadyAwardedCents: 0, guardianPastRewards: 0 };
+const ctx: RewardContext = { activeSubscribers: 10_000, subscriptionPriceCents: 200, alreadyAwardedCents: 0, guardianPastRewards: 0 };
 
 const alert: Alert = { id: "a1", userId: "u1", createdAt: "", status: "resolue", responderIds: ["g1", "g2"] };
 const claim: RewardClaim = { id: "c1", alertId: "a1", guardianId: "g1", status: "en_attente_plainte" };
@@ -37,8 +37,8 @@ describe("evaluateClaim", () => {
   it("devient éligible avec une attestation officielle et la présence GPS", () => {
     const res = evaluateClaim({ ...complete, proofs: [proof("presence_gps"), proof("attestation_officielle")] }, alert, ctx);
     expect(res.status).toBe("eligible");
-    // 10 000 × 4,99 € × 30 % = 14 970 € ; 0,5 % = 74,85 € ; partagé entre 2 Gardiens.
-    expect(res.amountCents).toBe(3743);
+    // 10 000 × 2 € × 30 % = 6 000 € ; 0,5 % = 30 € ; partagé entre 2 Gardiens.
+    expect(res.amountCents).toBe(1500);
   });
 
   it("refuse un Gardien qui n'a pas répondu", () => {
@@ -66,7 +66,7 @@ describe("rewardAmount", () => {
   });
 
   it("ne dépasse jamais ce qui reste dans le fonds du mois", () => {
-    expect(rewardAmount(solo, { ...ctx, alreadyAwardedCents: 1_497_000 - 1_000 })).toBe(1_000);
+    expect(rewardAmount(solo, { ...ctx, alreadyAwardedCents: 600_000 - 1_000 })).toBe(1_000);
     expect(rewardAmount(solo, { ...ctx, activeSubscribers: 0 })).toBe(0);
   });
 });
