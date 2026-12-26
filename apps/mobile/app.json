@@ -16,7 +16,7 @@
       "package": "app.sheapherd",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#FBF7EF"
+        "backgroundColor": "#FBF6EE"
       },
       "permissions": [
         "ACCESS_FINE_LOCATION",
@@ -30,9 +30,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FBF7EF",
-          "image": "./assets/logo.png",
-          "imageWidth": 110
+          "backgroundColor": "#FBF6EE",
+          "image": "./assets/logo-mark.png",
+          "imageWidth": 260
         }
       ],
       [

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { api, type Plan } from "../api";
-import { colors } from "../theme";
+import { colors, outline, radius } from "../theme";
 
 const price = (cents: number) => (cents === 0 ? "Gratuit" : `${(cents / 100).toFixed(2).replace(".", ",")} € / mois`);
 
@@ -35,10 +35,10 @@ export function PlansScreen() {
 
 const styles = StyleSheet.create({
   root: { padding: 20, gap: 14 },
-  title: { fontSize: 22, fontWeight: "700", color: colors.text },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 16, gap: 4 },
-  name: { fontSize: 18, fontWeight: "700", color: colors.text },
-  price: { color: colors.primary, fontWeight: "600", marginBottom: 6 },
+  title: { fontSize: 28, fontWeight: "800", color: colors.text },
+  card: { ...outline, backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, gap: 4 },
+  name: { fontSize: 18, fontWeight: "800", color: colors.text },
+  price: { color: colors.primary, fontWeight: "700", fontSize: 16, marginBottom: 6 },
   feature: { color: colors.text },
   note: { color: colors.muted },
 });

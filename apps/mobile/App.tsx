@@ -1,13 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { MapScreen } from "./src/screens/MapScreen";
 import { PlansScreen } from "./src/screens/PlansScreen";
 import { ReportScreen } from "./src/screens/ReportScreen";
 import { SosScreen } from "./src/screens/SosScreen";
-import { colors } from "./src/theme";
+import { colors, outline } from "./src/theme";
 
 const TABS = [
   { id: "carte", label: "Carte", icon: "map", iconOff: "map-outline" },
@@ -46,7 +46,7 @@ export default function App() {
         <View style={styles.tabBar} accessibilityRole="tablist">
           {TABS.map((t) => {
             const active = tab === t.id;
-            const color = t.id === "sos" ? colors.danger : active ? colors.primary : "#999999";
+            const color = t.id === "sos" ? colors.danger : active ? colors.primary : colors.steelDark;
             return (
               <Pressable
                 key={t.id}
@@ -73,7 +73,7 @@ function Page({ children }: { children: ReactNode }) {
   return <View style={[styles.page, { paddingTop: insets.top }]}>{children}</View>;
 }
 
-/** Écran de démarrage gris (systemGray), nom en capitales blanches, comme le démarrage de Kamto. */
+/** Écran de démarrage : le logo et le nom sur fond crème. */
 function Splash() {
   const opacity = useRef(new Animated.Value(1)).current;
   const [done, setDone] = useState(false);
@@ -87,9 +87,7 @@ function Splash() {
   if (done) return null;
   return (
     <Animated.View style={[StyleSheet.absoluteFill, styles.splash, { opacity }]} pointerEvents="none">
-      <View style={styles.splashIcon}>
-        <Ionicons name="shield-checkmark" size={44} color="#FFFFFF" />
-      </View>
+      <Image source={require("./assets/logo-mark.png")} style={styles.splashLogo} resizeMode="contain" />
       <Text style={styles.splashName}>SHEAPHERD</Text>
     </Animated.View>
   );
@@ -98,24 +96,17 @@ function Splash() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   content: { flex: 1 },
-  page: { flex: 1, backgroundColor: colors.surfaceMuted },
+  page: { flex: 1, backgroundColor: colors.background },
   tabBar: {
     flexDirection: "row",
-    backgroundColor: "rgba(249, 249, 249, 0.96)",
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(0, 0, 0, 0.3)",
+    backgroundColor: colors.background,
+    borderTopWidth: outline.borderWidth,
+    borderColor: outline.borderColor,
     paddingTop: 6,
   },
   tab: { flex: 1, alignItems: "center", gap: 2, paddingBottom: 4 },
-  tabLabel: { fontSize: 10, fontWeight: "500" },
-  splash: { backgroundColor: colors.splash, alignItems: "center", justifyContent: "center", gap: 18 },
-  splashIcon: {
-    width: 84,
-    height: 84,
-    borderRadius: 19,
-    backgroundColor: "#000000",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  splashName: { color: "#FFFFFF", fontSize: 40, fontWeight: "800", letterSpacing: 2.4 },
+  tabLabel: { fontSize: 10, fontWeight: "600" },
+  splash: { backgroundColor: colors.background, alignItems: "center", justifyContent: "center", gap: 18 },
+  splashLogo: { width: 260, height: 260 },
+  splashName: { color: colors.ink, fontSize: 40, fontWeight: "800", letterSpacing: 2.4 },
 });
