@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { latLngToCell } from "h3-js";
+import { cellToLatLng, latLngToCell } from "h3-js";
 import { describe, expect, it } from "vitest";
 import { H3_RESOLUTION, VigilanceGrid } from "../src/vigilance/grid.js";
 import { buildWidgetData, type WidgetData } from "../src/vigilance/widgetData.js";
@@ -23,6 +23,19 @@ function nearest(lat: number, lng: number) {
 describe("données du widget iPhone", () => {
   it("sont à jour (sinon : npm run export:widget -w @sheapherd/server)", () => {
     expect(file).toEqual(buildWidgetData(new VigilanceGrid()));
+  });
+
+  it("donnent les mêmes niveaux que la carte autour du Vieux-Port, de jour et de nuit", () => {
+    const box = { south: 43.29, west: 5.36, north: 43.305, east: 5.39 };
+    for (const night of [false, true]) {
+      const { cells, resolution } = new VigilanceGrid().query(box, [], night);
+      expect(resolution).toBe(H3_RESOLUTION);
+      expect(cells.length).toBeGreaterThan(10);
+      for (const c of cells) {
+        const [lat, lng] = cellToLatLng(c.h3);
+        expect(file.cells[nearest(lat, lng).index][night ? 4 : 3]).toBe(c.level);
+      }
+    }
   });
 
   it("retrouvent la bonne cellule avec le centre le plus proche", () => {

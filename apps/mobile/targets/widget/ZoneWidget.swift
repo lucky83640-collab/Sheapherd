@@ -75,7 +75,7 @@ struct ZoneView: View {
         LevelBar(level: zone.level)
         Text("Vigilance \(zone.levelName.lowercased())").font(.subheadline.weight(.semibold)).lineLimit(1)
         Spacer(minLength: 0)
-        Text(zone.reasons.joined(separator: " · ")).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+        Text(zone.reasons).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
         seenText(seen)
       }
       .frame(maxWidth: .infinity, alignment: .leading)

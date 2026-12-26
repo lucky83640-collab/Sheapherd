@@ -6,19 +6,11 @@ import Foundation
 struct ZoneData: Decodable {
   let city: String
   let cellRadius: Double
-  let areas: [Area]
+  let areas: [String]
   let quartiers: [Quartier]
+  let reasons: [String]
+  /// [lat × 1e5, lng × 1e5, quartier, niveau de jour, de nuit, explication de jour, de nuit]
   let cells: [[Int]]
-
-  struct Area: Decodable {
-    let name: String
-    let effect: Double
-    init(from decoder: Decoder) throws {
-      var c = try decoder.unkeyedContainer()
-      name = try c.decode(String.self)
-      effect = try c.decode(Double.self)
-    }
-  }
 
   struct Quartier: Decodable {
     let name: String
@@ -56,29 +48,11 @@ struct ZoneData: Decodable {
     let area = areas.indices.contains(quartier.area) ? areas[quartier.area] : nil
     return Zone(
       quartier: quartier.name,
-      area: area?.name ?? city,
+      area: area ?? city,
       level: best[night ? 4 : 3],
       night: night,
-      reasons: reasons(area: area, lighting: best[5], night: night)
+      reasons: reasons[best[night ? 6 : 5]]
     )
-  }
-
-  private func reasons(area: Area?, lighting: Int, night: Bool) -> [String] {
-    var out: [String] = []
-    if night {
-      if lighting == 0 { out.append("Peu d'éclairage la nuit") }
-      if lighting == 2 { out.append("Rues bien éclairées la nuit") }
-    }
-    if let area {
-      if area.effect > 1.05 {
-        out.append("Plus de faits recensés que la médiane de la ville")
-      } else if area.effect < 0.95 {
-        out.append("Moins de faits recensés que la médiane de la ville")
-      } else {
-        out.append("Faits recensés proches de la médiane de la ville")
-      }
-    }
-    return out
   }
 }
 
@@ -87,7 +61,7 @@ struct Zone: Equatable {
   let area: String
   let level: Int
   let night: Bool
-  let reasons: [String]
+  let reasons: String
 
   /// Mêmes mots que VIGILANCE_LABELS (packages/core/src/vigilance.ts).
   var levelName: String { ["Habituelle", "Légère", "Modérée", "Élevée", "Très élevée"][level] }

@@ -29,7 +29,7 @@ struct ZoneProvider: TimelineProvider {
     state: .current(
       Zone(
         quartier: "Le Panier", area: "2e arrondissement", level: 1, night: false,
-        reasons: ["Plus de faits recensés que la médiane de la ville"]
+        reasons: "Rues commerçantes fréquentées"
       ),
       seen: .now
     )
