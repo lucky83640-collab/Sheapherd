@@ -5,6 +5,8 @@ import {
   DARK_LAMPS,
   buildAdjacency,
   distanceMeters,
+  snapToEdge,
+  type EdgeSnap,
   type Incident,
   type LatLng,
   type NavGraph,
@@ -49,6 +51,7 @@ export class StreetNetwork {
   readonly graph: NavGraph;
   readonly attribution: string;
   private edgeCell: string[];
+  /** Tronçons par case d'environ 220 m, pour trouver vite la rue la plus proche. */
   private buckets = new Map<string, number[]>();
 
   static load(vigilance: VigilanceGrid, incidents: Incident[], file = "marseille-rues.json.gz"): StreetNetwork | null {
@@ -66,10 +69,6 @@ export class StreetNetwork {
     for (let n = 0; n < nodeCount; n++) {
       nodeLat[n] = data.nodes[2 * n] / 1e5;
       nodeLng[n] = data.nodes[2 * n + 1] / 1e5;
-      const key = bucketKey(nodeLat[n], nodeLng[n]);
-      const list = this.buckets.get(key);
-      if (list) list.push(n);
-      else this.buckets.set(key, [n]);
     }
 
     // Caméras regroupées par cellule H3 fine (rés. 10, ~65 m).
@@ -115,6 +114,7 @@ export class StreetNetwork {
       g.edgeMainStreet[e] = MAIN_STREETS.has(highway) ? 1 : 0;
       g.edgeName[e] = name;
       g.edgeGeometry[e] = geom;
+      this.index(e, geom);
       // Éclairage : la balise OSM si elle existe, sinon les lampadaires recensés dans la cellule.
       const lamps = vigilance.lampsAt(cell);
       g.edgeLit[e] = lit === 1 ? 1 : lit === 0 ? 0 : lamps == null ? 1 : lamps >= DARK_LAMPS ? 1 : 0;
@@ -147,22 +147,38 @@ export class StreetNetwork {
     });
   }
 
-  /** Sommet le plus proche, en cherchant dans les cases voisines (index spatial ~220 m). */
-  nearest(p: LatLng): { node: number; distance: number } {
+  /** Range un tronçon dans toutes les cases qu'il traverse (un point au moins tous les 100 m). */
+  private index(e: number, geom: LatLng[]) {
+    const keys = new Set<string>();
+    for (let i = 1; i < geom.length; i++) {
+      const [a, b] = [geom[i - 1], geom[i]];
+      const pieces = Math.max(1, Math.ceil(distanceMeters(a, b) / 100));
+      for (let k = 0; k <= pieces; k++) {
+        keys.add(bucketKey(a.lat + ((b.lat - a.lat) * k) / pieces, a.lng + ((b.lng - a.lng) * k) / pieces));
+      }
+    }
+    for (const key of keys) {
+      const list = this.buckets.get(key);
+      if (list) list.push(e);
+      else this.buckets.set(key, [e]);
+    }
+  }
+
+  /** Rue la plus proche, en élargissant la recherche case par case. null si aucune rue à moins de ~1 km. */
+  nearestEdge(p: LatLng): EdgeSnap | null {
     const [bi, bj] = bucketIndex(p.lat, p.lng);
-    let best = -1;
-    let bestD = Infinity;
-    for (let r = 1; r <= 6 && best < 0; r++) {
+    let best: EdgeSnap | null = null;
+    for (let r = 1; r <= 6 && !best; r++) {
       for (let di = -r; di <= r; di++) {
         for (let dj = -r; dj <= r; dj++) {
-          for (const n of this.buckets.get(`${bi + di}:${bj + dj}`) ?? []) {
-            const d = distanceMeters(p, { lat: this.graph.nodeLat[n], lng: this.graph.nodeLng[n] });
-            if (d < bestD) [best, bestD] = [n, d];
+          for (const e of this.buckets.get(`${bi + di}:${bj + dj}`) ?? []) {
+            const snap: EdgeSnap = snapToEdge(this.graph, e, p);
+            if (!best || snap.distance < best.distance) best = snap;
           }
         }
       }
     }
-    return { node: best, distance: bestD };
+    return best;
   }
 }
 
