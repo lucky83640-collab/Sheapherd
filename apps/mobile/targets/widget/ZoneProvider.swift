@@ -61,8 +61,7 @@ struct ZoneProvider: TimelineProvider {
     }
     let expires = location.timestamp.addingTimeInterval(freshness)
     var dates = [now]
-    let change = DayNight.nextChange(after: now)
-    if change < expires { dates.append(change) }
+    if let change = DayNight.nextChange(after: now, before: expires, at: location.coordinate) { dates.append(change) }
     if expires > now { dates.append(expires) }
     return dates.map { ZoneEntry(date: $0, state: state(for: location, at: $0)) }
   }
@@ -70,7 +69,7 @@ struct ZoneProvider: TimelineProvider {
   static func state(for location: CLLocation, at date: Date) -> ZoneState {
     let expired = date.timeIntervalSince(location.timestamp) >= freshness
     guard location.horizontalAccuracy <= maxAccuracy else { return expired ? .noLocation : .imprecise }
-    guard let zone = ZoneData.shared?.zone(at: location.coordinate, night: DayNight.isNight(date)) else {
+    guard let zone = ZoneData.shared?.zone(at: location.coordinate, night: DayNight.isNight(date, at: location.coordinate)) else {
       return expired ? .noLocation : .outside
     }
     return expired

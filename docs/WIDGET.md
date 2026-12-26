@@ -6,7 +6,7 @@ l'écran verrouillé (rectangle, rond, ligne). iOS 17 minimum pour le widget ; l
 ## Fonctionnement
 
 - **Sans serveur.** Les niveaux de Marseille sont embarqués (`apps/mobile/targets/widget/marseille-widget.json`, 60 Ko) :
-  statistiques officielles et éclairage, jour et nuit. Les signalements récents n'y sont pas : le widget peut donc
+  même calcul que la carte (chiffres officiels, type de lieu, éclairage), jour et nuit selon le soleil. Les signalements récents n'y sont pas : le widget peut donc
   différer de la carte là où au moins 3 personnes ont signalé.
 - **Position lue par le widget** quand iOS l'autorise, c'est-à-dire surtout quand le widget a été vu récemment.
 - **Mise à jour quand l'app est fermée** (option, désactivée au départ) : il faut l'accord dans l'app et l'autorisation

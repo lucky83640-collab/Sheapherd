@@ -67,17 +67,38 @@ struct Zone: Equatable {
   var levelName: String { ["Habituelle", "Légère", "Modérée", "Élevée", "Très élevée"][level] }
 }
 
+/// Même calcul que la carte de l'app (apps/mobile/src/sun.ts) : nuit entre le coucher et le lever du soleil.
 enum DayNight {
-  /// Mêmes heures que la carte de l'app : nuit de 20 h à 7 h.
-  static func isNight(_ date: Date) -> Bool {
-    let h = Calendar.current.component(.hour, from: date)
-    return h >= 20 || h < 7
+  private static let rad = Double.pi / 180
+  /// 1er janvier 2000 à midi UTC.
+  private static let j2000: TimeInterval = 946_728_000
+  /// Hauteur du centre du soleil à son lever et à son coucher.
+  private static let horizon = -0.833
+
+  static func sunAltitude(_ date: Date, at c: CLLocationCoordinate2D) -> Double {
+    let d = (date.timeIntervalSince1970 - j2000) / 86_400
+    let anomaly = (357.529 + 0.98560028 * d) * rad
+    let longitude = (280.459 + 0.98564736 * d + 1.915 * sin(anomaly) + 0.02 * sin(2 * anomaly)) * rad
+    let tilt = (23.439 - 0.00000036 * d) * rad
+    let rightAscension = atan2(cos(tilt) * sin(longitude), cos(longitude))
+    let declination = asin(sin(tilt) * sin(longitude))
+    let hourAngle = (280.46061837 + 360.98564736629 * d + c.longitude) * rad - rightAscension
+    let latitude = c.latitude * rad
+    return asin(sin(latitude) * sin(declination) + cos(latitude) * cos(declination) * cos(hourAngle)) / rad
   }
 
-  static func nextChange(after date: Date) -> Date {
-    let times = [7, 20].compactMap {
-      Calendar.current.nextDate(after: date, matching: DateComponents(hour: $0, minute: 0), matchingPolicy: .nextTime)
+  static func isNight(_ date: Date, at c: CLLocationCoordinate2D) -> Bool {
+    sunAltitude(date, at: c) < horizon
+  }
+
+  /// Prochain lever ou coucher avant `end`, à la minute près.
+  static func nextChange(after date: Date, before end: Date, at c: CLLocationCoordinate2D) -> Date? {
+    let night = isNight(date, at: c)
+    var t = date.addingTimeInterval(60)
+    while t < end {
+      if isNight(t, at: c) != night { return t }
+      t.addTimeInterval(60)
     }
-    return times.min() ?? date.addingTimeInterval(3600)
+    return nil
   }
 }

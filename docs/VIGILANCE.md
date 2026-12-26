@@ -52,6 +52,12 @@ Points de méthode :
 - Les seuils sont un peu relevés, pour que « élevée » et « très élevée » restent réservés aux lieux qui sortent du lot.
 - Une rue bien éclairée ne fait plus passer la nuit sous le jour.
 
+## Jour ou nuit
+
+L'app choisit seule, sans bouton : c'est la nuit entre le coucher et le lever du soleil, calculés sur le téléphone
+(`apps/mobile/src/sun.ts`) à l'endroit regardé pour les zones, au point de départ pour les trajets. Elle vérifie chaque
+minute et au retour au premier plan.
+
 ## Règles
 
 - aucune donnée sociale (QPV, revenus, origine) n'entre dans le calcul ;
