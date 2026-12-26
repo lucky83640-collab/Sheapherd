@@ -13,7 +13,9 @@ Sheapherd reprend le style de **Kamto**, l'autre app d'Antoine : un look iOS nat
   la carte suit la direction (cône bleu).
 - **Alerte** façon notification iOS quand on entre dans une zone de vigilance modérée ou plus
   (vibration à partir de « élevée »), et quand on en sort.
-- **Démarrage** : écran gris systemGray (#8E8E93), nom en capitales blanches.
+- **Démarrage** : écran natif crème #FBF7EF avec le logo, puis écran gris systemGray (#8E8E93), nom en capitales blanches.
+- **Logo** : hache et bâton de berger sur un même manche, fond crème #FBF7EF. Grand format dans
+  `apps/mobile/assets/logo/logo.svg` ; l'icône de l'app en est une version épaissie, lisible en petit.
 - Barre d'onglets iOS avec icônes ; SOS toujours en rouge.
 
 Code : `apps/mobile/src/theme.ts`, `components/Glass.tsx`, `components/MapControl.tsx`,
