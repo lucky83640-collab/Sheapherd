@@ -131,7 +131,7 @@ export function SearchBar({
 const styles = StyleSheet.create({
   wrap: { gap: 8 },
   bar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, height: 52 },
-  dot: { width: 11, height: 11, borderRadius: 6 },
+  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5, borderColor: colors.ink },
   flex: { flex: 1 },
   input: { flex: 1, fontSize: 17, color: colors.text, height: "100%" },
   hidden: { position: "absolute", opacity: 0, width: 0 },

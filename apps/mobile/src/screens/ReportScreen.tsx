@@ -2,7 +2,7 @@ import * as Location from "expo-location";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../api";
-import { colors } from "../theme";
+import { colors, outline, radius } from "../theme";
 
 const CATEGORIES = [
   { id: "vol", label: "Vol" },
@@ -59,15 +59,15 @@ export function ReportScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, padding: 20, gap: 14 },
-  title: { fontSize: 22, fontWeight: "700", color: colors.text },
+  title: { fontSize: 28, fontWeight: "800", color: colors.text },
   label: { color: colors.text, fontWeight: "600" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: 20, paddingVertical: 8, paddingHorizontal: 14 },
-  chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chip: { ...outline, backgroundColor: colors.surface, borderRadius: 20, paddingVertical: 8, paddingHorizontal: 14 },
+  chipOn: { backgroundColor: colors.primary },
   chipText: { color: colors.text },
-  chipTextOn: { color: "#fff", fontWeight: "600" },
-  button: { backgroundColor: colors.primary, borderRadius: 10, padding: 14, alignItems: "center" },
-  buttonText: { color: "#fff", fontWeight: "700" },
+  chipTextOn: { color: colors.onPrimary, fontWeight: "600" },
+  button: { backgroundColor: colors.primary, borderRadius: radius.button, padding: 14, alignItems: "center", ...outline },
+  buttonText: { color: colors.onPrimary, fontWeight: "700", fontSize: 17 },
   message: { color: colors.text },
   note: { color: colors.muted, marginTop: "auto" },
 });

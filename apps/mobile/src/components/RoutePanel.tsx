@@ -1,12 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { PlannedRoute } from "../api";
-import { colors, radius } from "../theme";
+import { colors, outline, radius } from "../theme";
 
 export const ROUTE_COLORS: Record<PlannedRoute["profile"], string> = {
-  rapide: "#8E8E93",
-  equilibre: "#007AFF",
-  recommande: "#34C759",
+  rapide: "#8F8A87",
+  equilibre: "#4A5560",
+  recommande: colors.primary,
 };
 
 export const formatDistance = (m: number) =>
@@ -36,7 +36,7 @@ export function RoutePanel({
       <View style={styles.header}>
         <Text style={styles.title}>Trajets à pied</Text>
         <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fermer les trajets" hitSlop={10}>
-          <Ionicons name="close-circle" size={26} color="rgba(60,60,67,0.35)" />
+          <Ionicons name="close-circle" size={26} color={colors.steelDark} />
         </Pressable>
       </View>
       {routes.map((r, i) => {
@@ -68,7 +68,7 @@ export function RoutePanel({
         </Text>
       )}
       <Pressable style={styles.start} onPress={onStart} accessibilityRole="button">
-        <Ionicons name="navigate" size={18} color="#FFFFFF" />
+        <Ionicons name="navigate" size={18} color={colors.onPrimary} />
         <Text style={styles.startText}>Démarrer</Text>
       </Pressable>
       <Text style={styles.attribution}>Rues {attribution}</Text>
@@ -79,7 +79,7 @@ export function RoutePanel({
 const styles = StyleSheet.create({
   root: { gap: 8 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  title: { color: colors.text, fontSize: 20, fontWeight: "700" },
+  title: { color: colors.text, fontSize: 20, fontWeight: "800" },
   row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: radius.button },
   rowActive: { backgroundColor: colors.primarySoft },
   swatch: { width: 5, alignSelf: "stretch", borderRadius: 3 },
@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
   rowLabel: { color: colors.text, fontSize: 16, fontWeight: "600" },
   rowSub: { color: colors.muted, fontSize: 13 },
   time: { color: colors.text, fontSize: 17, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  warning: { color: "#B45309", fontSize: 13 },
+  warning: { color: colors.warning, fontSize: 13 },
   start: {
     flexDirection: "row",
     gap: 8,
@@ -95,8 +95,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.primary,
     borderRadius: radius.button,
-    paddingVertical: 13,
+    paddingVertical: 12,
+    ...outline,
   },
-  startText: { color: "#FFFFFF", fontSize: 17, fontWeight: "600" },
+  startText: { color: colors.onPrimary, fontSize: 17, fontWeight: "600" },
   attribution: { color: colors.muted, fontSize: 10, textAlign: "right" },
 });

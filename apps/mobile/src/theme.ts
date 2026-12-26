@@ -1,54 +1,48 @@
 /**
- * Style inspiré de Kamto (l'autre app d'Antoine) : look iOS natif, carte plein écran,
- * cartes « verre dépoli » claires, boutons carrés arrondis bleu système, gris systemGray au démarrage.
+ * Style assorti au logo (hache et bâton de berger) : fond crème, manche en bois pour les actions,
+ * acier pour les éléments secondaires, contours noirs épais.
  */
 export const colors = {
-  background: "#FFFFFF",
-  surface: "#FFFFFF",
-  surfaceMuted: "#F2F2F7", // iOS systemGroupedBackground
-  glass: "rgba(250, 250, 250, 0.84)",
-  control: "rgba(235, 235, 240, 0.92)",
-  text: "#000000",
-  muted: "rgba(60, 60, 67, 0.6)", // iOS secondaryLabel
-  border: "rgba(60, 60, 67, 0.18)",
-  primary: "#007AFF", // iOS systemBlue
-  primarySoft: "rgba(0, 122, 255, 0.12)",
-  walker: "#1976D2", // point « Ma position »
-  danger: "#FF3B30", // iOS systemRed
-  watch: "#D32F2F",
-  clear: "#2E7D32",
-  splash: "#8E8E93", // iOS systemGray
+  background: "#FBF6EE", // crème, le fond du logo
+  surface: "#FFFDF9",
+  glass: "rgba(251, 246, 238, 0.93)",
+  steel: "#DEDBD8",
+  steelDark: "#6B6663",
+  ink: "#15100E", // contours du logo
+  text: "#15100E",
+  muted: "#665D57",
+  border: "#CFC6BA",
+  primary: "#6B3420", // bois du manche
+  primarySoft: "rgba(107, 52, 32, 0.12)",
+  onPrimary: "#FBF6EE",
+  walker: "#1976D2", // point « Ma position » : bleu, seule couleur froide, pour ressortir sur la carte
+  danger: "#C62820",
+  warning: "#9A3F08",
 };
 
-export const radius = { pill: 25, card: 16, sheet: 22, button: 11, control: 11 };
+export const radius = { card: 16, sheet: 22, button: 12, control: 12 };
+
+/** Contour noir des cartes et des boutons, comme le trait du logo. */
+export const outline = { borderWidth: 2, borderColor: colors.ink };
 
 /** Ombre douce des éléments flottants sur la carte. */
 export const shadow = {
-  shadowColor: "#000",
-  shadowOpacity: 0.16,
-  shadowRadius: 12,
-  shadowOffset: { width: 0, height: 4 },
+  shadowColor: colors.ink,
+  shadowOpacity: 0.18,
+  shadowRadius: 8,
+  shadowOffset: { width: 0, height: 3 },
   elevation: 6,
 };
 
-/** Couleur de remplissage d'une zone selon son niveau de danger (0 à 4). */
-export const dangerColors = [
-  "rgba(46, 160, 67, 0.25)",
-  "rgba(160, 190, 40, 0.30)",
-  "rgba(240, 180, 0, 0.35)",
-  "rgba(235, 110, 20, 0.40)",
-  "rgba(209, 43, 43, 0.45)",
-];
-
 /** Niveaux de vigilance (0 à 4) : remplissage des cellules et pastilles de légende. */
 export const vigilanceFill = [
-  "rgba(0, 0, 0, 0)",
-  "rgba(255, 204, 0, 0.20)",
-  "rgba(255, 149, 0, 0.27)",
-  "rgba(255, 94, 58, 0.33)",
-  "rgba(229, 57, 53, 0.40)",
+  "rgba(52, 168, 83, 0.12)",
+  "rgba(255, 204, 0, 0.24)",
+  "rgba(255, 149, 0, 0.32)",
+  "rgba(240, 80, 30, 0.40)",
+  "rgba(170, 16, 28, 0.48)",
 ];
-export const vigilanceSolid = ["#34C759", "#FFCC00", "#FF9500", "#FF5E3A", "#E53935"];
+export const vigilanceSolid = ["#34A853", "#FFCC00", "#FF9500", "#F0501E", "#AA101C"];
 
 /** Vitesse de marche (4,8 km/h), la même que le serveur. */
 export const WALK_M_PER_MIN = 80;

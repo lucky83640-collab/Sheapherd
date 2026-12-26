@@ -1,7 +1,6 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef } from "react";
-import { Animated, StyleSheet, Text, View } from "react-native";
-import { colors } from "../theme";
+import { Animated, Image, StyleSheet, Text, View } from "react-native";
+import { colors, outline } from "../theme";
 import { Glass } from "./Glass";
 
 /** Bandeau façon notification iOS, affiché quand on change de niveau de vigilance. */
@@ -21,7 +20,7 @@ export function ZoneToast({ message, top }: { message: { id: number; text: strin
       <Glass rounded={22}>
         <View style={styles.row}>
           <View style={styles.icon}>
-            <Ionicons name="shield-checkmark" size={20} color="#FFFFFF" />
+            <Image source={require("../../assets/logo-mark.png")} style={styles.logo} resizeMode="contain" />
           </View>
           <View style={styles.flex}>
             <View style={styles.head}>
@@ -43,13 +42,15 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 9,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.surface,
+    ...outline,
     alignItems: "center",
     justifyContent: "center",
   },
+  logo: { width: 32, height: 32 },
   flex: { flex: 1 },
   head: { flexDirection: "row", justifyContent: "space-between" },
-  app: { fontWeight: "600", fontSize: 13, color: colors.text },
+  app: { fontWeight: "800", letterSpacing: 0.6, fontSize: 13, color: colors.text },
   when: { fontSize: 13, color: colors.muted },
   body: { fontSize: 15, color: colors.text },
 });

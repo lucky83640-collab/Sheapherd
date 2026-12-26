@@ -1,9 +1,9 @@
 import { BlurView } from "expo-blur";
 import type { ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
-import { colors, radius, shadow } from "../theme";
+import { colors, outline, radius, shadow } from "../theme";
 
-/** Carte claire « verre dépoli » posée sur la carte, comme dans Kamto. */
+/** Panneau crème à contour noir posé sur la carte, légèrement translucide. */
 export function Glass({
   children,
   style,
@@ -26,5 +26,5 @@ export function Glass({
 
 const styles = StyleSheet.create({
   shadow: { borderRadius: radius.card, ...shadow },
-  clip: { borderRadius: radius.card, overflow: "hidden" },
+  clip: { borderRadius: radius.card, overflow: "hidden", ...outline },
 });
