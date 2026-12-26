@@ -139,8 +139,9 @@ export class StreetNetwork {
 
   /** Recalcule le niveau de vigilance de chaque tronçon (après de nouveaux signalements). */
   refreshVigilance(incidents: Incident[]) {
-    const day = this.vigilance.levels(incidents, false);
-    const night = this.vigilance.levels(incidents, true);
+    const cells = new Set(this.edgeCell);
+    const day = this.vigilance.levels(incidents, false, cells);
+    const night = this.vigilance.levels(incidents, true, cells);
     this.edgeCell.forEach((cell, e) => {
       this.graph.edgeVigilanceDay[e] = day.get(cell) ?? 0;
       this.graph.edgeVigilanceNight[e] = night.get(cell) ?? 0;
