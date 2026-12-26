@@ -23,9 +23,13 @@ Sheapherd reprend le style de **Kamto**, l'autre app d'Antoine : un look iOS nat
   puis un lien discret « Signaler un incident ici ». Les appels ne dépendent jamais du serveur ni de l'abonnement.
 - **Logo** : hache et bâton de berger sur un même manche, fond crème `#FBF6EE`. Source :
   `apps/mobile/assets/logo/logo.svg` ; l'icône de l'app en est une version épaissie, lisible en petit.
-- **Widget « Ma zone »** (voir `docs/WIDGET.md`) : fond système iOS (clair ou sombre), logo, couleurs de vigilance. Bouton
-  dans les contrôles de la carte pour l'activer.
+- **Widget « Ma zone »** (voir `docs/WIDGET.md`) : fond système iOS (clair ou sombre), logo, couleurs de vigilance. Il s'active
+  dans les réglages.
+- **Réglages**, sur le modèle de Kamto : engrenage sous les boutons de la carte, feuille iOS avec « Terminé ». Carte,
+  alertes (niveau, vibration), widget, position, sources, version. Seulement des réglages qui ont un effet. Pas de choix
+  jour/nuit (l'app décide), et l'abonnement reste dans l'espace SOS. Gardés dans UserDefaults sur iPhone ; sur Android,
+  ils durent jusqu'à la fermeture de l'app.
 
 Code : `apps/mobile/src/theme.ts`, `components/Glass.tsx`, `components/MapControl.tsx`,
 `components/SearchBar.tsx`, `components/RoutePanel.tsx`, `components/NavBanner.tsx`, `components/ZoneToast.tsx`,
-`components/SosSheet.tsx`, `components/ReportForm.tsx`.
+`components/SosSheet.tsx`, `components/ReportForm.tsx`, `settings/SettingsSheet.tsx`.
