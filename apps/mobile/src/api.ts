@@ -21,6 +21,17 @@ export interface LatLng {
   lng: number;
 }
 
+/** Découpage de la carte selon le zoom, du plus près au plus loin. */
+export type ViewKind = "cellule" | "secteur" | "commune" | "intercommunalite" | "departement";
+
+/** Ville qui contient des zones élevées, signalée dans les vues larges. */
+export interface HotSpot {
+  name: string;
+  position: LatLng;
+  level: 3 | 4;
+  label: string;
+}
+
 export interface VigilanceCell {
   h3: string;
   polygon: LatLng[];
@@ -30,6 +41,8 @@ export interface VigilanceCell {
   value: number | null;
   area: string | null;
   quartier: string | null;
+  /** Vues larges : part de l'activité (%) en zone élevée ou très élevée. */
+  highShare: number | null;
   factors: { label: string; effect: number }[];
 }
 
@@ -44,8 +57,8 @@ export interface VigilanceResponse {
   night: boolean;
   demo: boolean;
   truncated: boolean;
-  /** Finesse de la grille : 9 = détail ; moins = moyenne par secteur, quand la carte est dézoomée. */
-  resolution: number;
+  kind: ViewKind;
+  hotSpots: HotSpot[];
   sources: VigilanceSource[];
   cells: VigilanceCell[];
 }

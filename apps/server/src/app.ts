@@ -64,14 +64,17 @@ export function createApp(store = new Store()) {
     const bbox = bboxInput.safeParse(req.query);
     if (!bbox.success) return res.status(400).json({ error: "south, west, north et east requis" });
     const night = req.query.night === "true";
-    const { cells, truncated, resolution, sources } = store.vigilance.query(bbox.data, store.incidents, night);
+    const { kind, resolution, cells, truncated, hotSpots, sources } = store.vigilance.query(bbox.data, store.incidents, night);
     res.json({
       city: "France",
       night,
       demo: sources.some((s) => s.demo),
       sources,
-      /** Finesse H3 renvoyée : 9 = détail, moins = moyenne par secteur (vue large). */
+      /** Découpage choisi selon la taille du rectangle : cellule, secteur, commune, intercommunalite ou departement. */
+      kind,
       resolution,
+      /** Vues larges : villes qui ont des zones élevées, que la moyenne pourrait cacher. */
+      hotSpots,
       truncated,
       cells,
     });

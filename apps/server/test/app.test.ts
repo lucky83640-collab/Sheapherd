@@ -1,3 +1,4 @@
+import { pointInPolygon } from "@sheapherd/core";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
@@ -133,15 +134,39 @@ describe("Vigilance", () => {
     expect(await cellsAt(46.2044, 6.1432)).toHaveLength(0);
   });
 
-  it("élargit les secteurs quand la carte est dézoomée, jusqu'au pays entier", async () => {
-    const at = async (size: number) => (await request(app).get("/vigilance").query(around(46.5, 2.5, size))).body;
-    expect((await at(0.03)).resolution).toBe(9);
-    for (const size of [0.2, 0.7, 3, 14]) {
-      const body = await at(size);
-      expect(body.resolution).toBeLessThan(9);
-      expect(body.truncated).toBe(false);
-      expect(body.cells.length).toBeGreaterThan(50);
+  it.each([
+    [0.03, "cellule"],
+    [0.15, "secteur"],
+    [0.7, "commune"],
+    [2.5, "intercommunalite"],
+    [12, "departement"],
+  ])("adapte le découpage au zoom, sans zone vide (%s° : %s)", async (size, kind) => {
+    const body = (await request(app).get("/vigilance").query(around(46.5, 2.5, size))).body;
+    expect(body.kind).toBe(kind);
+    expect(body.truncated).toBe(false);
+    expect(body.cells.length).toBeGreaterThan(30);
+    expect(body.cells.length).toBeLessThan(900);
+    // Tout point de l'écran est dans une zone.
+    for (const dy of [-0.4, -0.1, 0.1, 0.4]) {
+      for (const dx of [-0.25, 0, 0.25]) {
+        const p = { lat: 46.5 + dy * Math.min(size, 5), lng: 2.5 + dx * Math.min(size, 5) };
+        expect(body.cells.some((c: { polygon: typeof p[] }) => pointInPolygon(p, c.polygon)), `${kind} ${p.lat},${p.lng}`).toBe(true);
+      }
     }
+  });
+
+  it("montre les arrondissements à la place de Paris, Lyon et Marseille entières", async () => {
+    const areas = (await cellsAt(48.86, 2.35, true, 0.6)).map((c) => c.area);
+    expect(areas).toContain("Paris 18e arrondissement");
+    expect(areas).not.toContain("Paris");
+  });
+
+  it("signale les villes qui ont des zones élevées, que la moyenne cacherait", async () => {
+    const body = (await request(app).get("/vigilance").query({ ...around(46.5, 2.5, 12), night: true })).body;
+    expect(body.hotSpots.map((h: { name: string }) => h.name)).toContain("Paris");
+    expect(body.hotSpots.length).toBeLessThanOrEqual(12);
+    const near = (await request(app).get("/vigilance").query(vieuxPort)).body;
+    expect(near.hotSpots).toEqual([]);
   });
 
   it("refuse un rectangle invalide", async () => {

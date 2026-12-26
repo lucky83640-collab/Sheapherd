@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-// L'app mobile n'a pas son propre lanceur de tests : ce calcul pur est vérifié ici.
-import { isNight } from "../../../apps/mobile/src/sun.js";
+import { isNight } from "../src/sun";
 
 const paris = { lat: 48.8566, lng: 2.3522 };
 const reunion = { lat: -20.879, lng: 55.448 };
