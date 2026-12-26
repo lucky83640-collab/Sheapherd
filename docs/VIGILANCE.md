@@ -1,8 +1,32 @@
 # Niveaux de vigilance (grille H3)
 
 La carte affiche des **niveaux de vigilance** sur une grille hexagonale H3, partout en France, outre-mer compris.
-De près, chaque cellule fait environ 0,1 km² (résolution 9, ~170 m de côté). Quand on dézoome, les cellules
-s'élargissent jusqu'à couvrir le pays entier.
+De près, chaque cellule fait environ 0,1 km² (résolution 9, ~170 m de côté). Quand on dézoome, le découpage change.
+
+## Découpage selon le zoom
+
+Le serveur choisit le découpage d'après la surface demandée (`VIEW_LIMITS`, `grid.ts`) : quelques centaines de formes au
+plus à l'écran, sans trou entre elles.
+
+| Hauteur d'écran, environ | Découpage | Couleur |
+|---|---|---|
+| moins de 7 km | cellules de 170 m | niveau de la cellule |
+| 7 à 25 km | secteurs d'environ 1 km (H3 rés. 8) | moyenne, pondérée par l'activité |
+| 25 à 100 km | communes, arrondissements à Paris, Lyon et Marseille | niveau courant |
+| 100 à 400 km | intercommunalités | niveau courant |
+| au-delà | départements | niveau courant |
+
+**Pourquoi « niveau courant »** : chaque cellule habitée compte autant. Pondérée par l'activité, la moyenne serait tirée par
+le centre des grandes villes, et 46 départements sur 103 passeraient en « modérée » ou plus la nuit : une carte alarmante
+et fausse pour la campagne. À l'inverse, cette moyenne cacherait les secteurs élevés. Deux informations la complètent :
+- **les villes signalées** (étiquette blanche, pastille rouge) : au moins 5 % de leur activité et 200 établissements en
+  zone élevée ; les 12 premières de l'écran sont affichées, un toucher zoome dessus ;
+- **la part de l'activité en zone élevée**, dans la fiche de chaque zone large.
+
+Une zone large est « Pas de données » si la majorité de son activité est dans des communes sans chiffres. Les vues larges
+(communes et au-delà) sont précalculées et ne tiennent pas compte des signalements ; les secteurs et les cellules, si.
+
+L'alerte « tu entres dans une zone » se fonde toujours sur les cellules fines, jamais sur une vue large.
 
 ## Ce que disent les chiffres officiels, et leur limite
 
@@ -66,11 +90,12 @@ minute et au retour au premier plan.
 
 ## Données
 
-`apps/server/data/france/` (environ 7 Mo), toutes sous Licence Ouverte 2.0 :
+`apps/server/data/france/` (environ 10 Mo), toutes sous Licence Ouverte 2.0 :
 - `<département>.json.gz` : communes (indice, éclairage, contour IGN simplifié) et activité par cellule. Lu à la demande,
   12 départements au plus en mémoire ;
 - `index.json` : rectangle de chaque département ;
-- `apercu.json.gz` : niveaux précalculés des vues larges (résolutions 4 à 7), sans les signalements.
+- `formes.json.gz` : contours simplifiés des départements, intercommunalités et communes (frontières communes identiques) ;
+- `apercu.json.gz` : niveaux des vues larges, arrondissements et villes signalées.
 
 À Paris et Lyon, l'arrondissement d'une cellule est celui de la majorité des adresses Sirene qu'elle contient. À Marseille,
 il vient des contours des 111 quartiers (`marseille-quartiers.json`), qui donnent aussi le nom du quartier.
@@ -79,6 +104,7 @@ Mise à jour (fichiers à télécharger : voir l'en-tête du script ; environ 3 
 
 ```
 python3 apps/server/scripts/france/construire.py <dossier>
+python3 apps/server/scripts/france/formes.py <dossier>
 npm run build -w @sheapherd/core
 npx tsx apps/server/scripts/france/apercu.ts
 ```
@@ -91,5 +117,6 @@ Haute-Savoie…). Celui de Paris est sous ODbL, à garder séparé.
 ## API
 
 `GET /vigilance?south=&west=&north=&east=&night=true|false` renvoie les cellules dont le centre est dans le rectangle,
-avec `level` (`null` = pas de données), `label`, `factors`, `polygon`, la `resolution` choisie et les `sources`.
-En dessous de la résolution 9, une cellule est la moyenne de son secteur, pondérée par l'activité.
+avec `level` (`null` = pas de données), `label`, `factors`, `polygon` et `highShare`, plus le découpage choisi (`kind`), les
+villes signalées (`hotSpots`) et les `sources`. `resolution` vaut 9 pour les cellules fines et 8 sinon, pour les versions
+de l'app installées avant ce découpage.
