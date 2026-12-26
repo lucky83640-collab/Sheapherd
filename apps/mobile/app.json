@@ -12,8 +12,8 @@
         "NSLocationWhenInUseUsageDescription": "Sheapherd utilise ta position pour afficher les zones à risque autour de toi et calculer un itinéraire sûr."
       },
       "entitlements": {
-        "com.apple.security.application-groups": [
-          "group.app.sheapherd"
+        "keychain-access-groups": [
+          "$(AppIdentifierPrefix)app.sheapherd.shared"
         ]
       }
     },

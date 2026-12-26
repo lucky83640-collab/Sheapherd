@@ -1,4 +1,5 @@
 import CoreLocation
+import Security
 import WidgetKit
 
 enum ZoneState: Equatable {
@@ -81,11 +82,16 @@ struct ZoneProvider: TimelineProvider {
 /// Dernière position enregistrée par l'app quand la mise à jour en arrière-plan est activée.
 enum SharedLocation {
   static func last() -> CLLocation? {
-    // « app.sheapherd.widget » → « group.app.sheapherd »
-    let app = (Bundle.main.bundleIdentifier ?? "app.sheapherd.widget").split(separator: ".").dropLast().joined(separator: ".")
-    guard let defaults = UserDefaults(suiteName: "group.\(app)"),
-      defaults.bool(forKey: "zoneWidget.background"),
-      let d = defaults.dictionary(forKey: "zoneWidget.lastLocation") as? [String: Double],
+    let query: [CFString: Any] = [
+      kSecClass: kSecClassGenericPassword,
+      kSecAttrService: "sheapherd.zoneWidget",
+      kSecAttrAccount: "lastLocation",
+      kSecReturnData: true,
+    ]
+    var result: CFTypeRef?
+    guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+      let data = result as? Data,
+      let d = try? JSONDecoder().decode([String: Double].self, from: data),
       let lat = d["lat"], let lng = d["lng"], let accuracy = d["accuracy"], let time = d["timestamp"]
     else { return nil }
     return CLLocation(

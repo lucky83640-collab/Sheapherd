@@ -1,4 +1,5 @@
 import CoreLocation
+import Security
 import UIKit
 import WidgetKit
 
@@ -11,18 +12,14 @@ import WidgetKit
 final class ZoneLocationService: NSObject, CLLocationManagerDelegate {
   static let shared = ZoneLocationService()
 
-  private enum Key {
-    static let enabled = "zoneWidget.background"
-    static let location = "zoneWidget.lastLocation"
-  }
+  private static let enabledKey = "zoneWidget.background"
   private static let regionId = "sheapherd.widget.here"
   private static let regionRadius: CLLocationDistance = 150
   /// En dessous, le widget est déjà juste : on économise les mises à jour qu'iOS limite chaque jour.
   private static let minMove: CLLocationDistance = 80
   private static let minAge: TimeInterval = 10 * 60
 
-  /// Le groupe partagé avec le widget suit l'identifiant de l'app (voir app.json).
-  private let defaults = UserDefaults(suiteName: "group.\(Bundle.main.bundleIdentifier ?? "app.sheapherd")")
+  private let defaults = UserDefaults.standard
   private lazy var manager: CLLocationManager = {
     let m = CLLocationManager()
     m.delegate = self
@@ -33,23 +30,27 @@ final class ZoneLocationService: NSObject, CLLocationManagerDelegate {
   private var coarseLocation: CLLocation?
   private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
 
-  var isEnabled: Bool { defaults?.bool(forKey: Key.enabled) ?? false }
+  var isEnabled: Bool { defaults.bool(forKey: Self.enabledKey) }
 
   func enable() {
-    defaults?.set(true, forKey: Key.enabled)
+    defaults.set(true, forKey: Self.enabledKey)
     resume()
   }
 
   func disable() {
-    defaults?.removeObject(forKey: Key.enabled)
-    defaults?.removeObject(forKey: Key.location)
+    defaults.removeObject(forKey: Self.enabledKey)
+    SharedPosition.erase()
     stopMonitoring()
     WidgetCenter.shared.reloadAllTimelines()
   }
 
   /// Appelé à chaque lancement, y compris quand iOS relance l'app en arrière-plan après un déplacement.
   func resume() {
-    guard isEnabled else { return }
+    guard isEnabled else {
+      // iOS garde le trousseau quand on supprime l'app : après une réinstallation, on repart de zéro.
+      SharedPosition.erase()
+      return
+    }
     guard manager.authorizationStatus == .authorizedAlways else {
       stopMonitoring()
       return
@@ -67,21 +68,20 @@ final class ZoneLocationService: NSObject, CLLocationManagerDelegate {
       let age = location.timestamp.timeIntervalSince(last.timestamp)
       guard moved >= Self.minMove || age >= Self.minAge || location.horizontalAccuracy < last.horizontalAccuracy / 2 else { return }
     }
-    defaults?.set(
+    SharedPosition.write(
       [
         "lat": location.coordinate.latitude,
         "lng": location.coordinate.longitude,
         "accuracy": location.horizontalAccuracy,
         "timestamp": location.timestamp.timeIntervalSince1970,
-      ],
-      forKey: Key.location
+      ]
     )
     armRegion(around: location)
     WidgetCenter.shared.reloadAllTimelines()
   }
 
   private var lastLocation: CLLocation? {
-    guard let d = defaults?.dictionary(forKey: Key.location) as? [String: Double],
+    guard let d = SharedPosition.read(),
       let lat = d["lat"], let lng = d["lng"], let accuracy = d["accuracy"], let time = d["timestamp"]
     else { return nil }
     return CLLocation(
@@ -162,9 +162,44 @@ final class ZoneLocationService: NSObject, CLLocationManagerDelegate {
     if manager.authorizationStatus == .authorizedAlways {
       manager.startMonitoringSignificantLocationChanges()
     } else {
-      defaults?.removeObject(forKey: Key.location)
+      SharedPosition.erase()
       stopMonitoring()
       WidgetCenter.shared.reloadAllTimelines()
     }
+  }
+}
+
+/// Dernière position, partagée avec le widget par le trousseau de l'iPhone (groupe `app.sheapherd.shared`).
+/// Elle reste sur ce téléphone : ni iCloud, ni sauvegarde vers un autre appareil.
+/// Le widget la relit avec la même requête (`SharedLocation` dans targets/widget/ZoneProvider.swift).
+private enum SharedPosition {
+  private static let query: [CFString: Any] = [
+    kSecClass: kSecClassGenericPassword,
+    kSecAttrService: "sheapherd.zoneWidget",
+    kSecAttrAccount: "lastLocation",
+  ]
+
+  static func read() -> [String: Double]? {
+    var result: CFTypeRef?
+    let status = SecItemCopyMatching(query.merging([kSecReturnData: true]) { $1 } as CFDictionary, &result)
+    guard status == errSecSuccess, let data = result as? Data else { return nil }
+    return try? JSONDecoder().decode([String: Double].self, from: data)
+  }
+
+  static func write(_ position: [String: Double]) {
+    guard let data = try? JSONEncoder().encode(position) else { return }
+    let values: [CFString: Any] = [
+      kSecValueData: data,
+      // Lisible par le widget sur l'écran verrouillé, après le premier déverrouillage.
+      kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+    ]
+    let status = SecItemUpdate(query as CFDictionary, values as CFDictionary)
+    if status == errSecItemNotFound {
+      SecItemAdd(query.merging(values) { $1 } as CFDictionary, nil)
+    }
+  }
+
+  static func erase() {
+    SecItemDelete(query as CFDictionary)
   }
 }

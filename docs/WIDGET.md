@@ -18,8 +18,9 @@ l'écran verrouillé (rectangle, rond, ligne). iOS 17 minimum pour le widget ; l
 
 ## Vie privée
 
-La position n'est pas envoyée. Avec l'option, seule la dernière position est gardée, dans le groupe partagé
-`group.app.sheapherd` ; désactiver l'option ou retirer « Toujours » l'efface.
+La position n'est pas envoyée. Avec l'option, seule la dernière position est gardée, dans le trousseau de
+l'iPhone partagé avec le widget (`app.sheapherd.shared`), sans iCloud ; désactiver l'option ou retirer « Toujours »
+l'efface. iOS garde le trousseau si on supprime l'app sans désactiver l'option : elle est alors effacée à la réinstallation.
 
 ## Code
 
@@ -32,5 +33,5 @@ La position n'est pas envoyée. Avec l'option, seule la dernière position est g
 
 Après un changement de données ou de formule : `npm run export:widget -w @sheapherd/server` (un test échoue si on l'oublie).
 
-Pour signer sur un iPhone, l'équipe Apple doit avoir l'identifiant `app.sheapherd.widget` et le groupe
-`group.app.sheapherd` ; `xcodebuild -allowProvisioningUpdates` les crée. Le widget n'existe pas dans Expo Go.
+Pour signer sur un iPhone, l'équipe Apple doit avoir l'identifiant `app.sheapherd.widget` ;
+`xcodebuild -allowProvisioningUpdates` le crée. Pas d'App Group : la ligne de commande ne sait pas le créer. Le widget n'existe pas dans Expo Go.
