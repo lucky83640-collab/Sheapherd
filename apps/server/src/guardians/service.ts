@@ -200,7 +200,7 @@ export class GuardianService {
       createdAt: alert.createdAt,
       complaintFiled: alert.complaintFiled,
       guardian: guardian
-        ? { firstName: guardian.firstName, position: guardian.position, seenAt: alert.guardianSeenAt, arrived: alert.arrivedAt !== null }
+        ? { firstName: guardian.firstName, position: guardian.position, silentForMs: this.now().getTime() - Date.parse(alert.guardianSeenAt!), arrived: alert.arrivedAt !== null }
         : null,
       codeWord: guardian ? alert.codeWord : null,
       /** Un Gardien est venu et l'aide est terminée : la personne peut confirmer. */

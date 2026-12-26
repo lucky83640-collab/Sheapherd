@@ -1,0 +1,64 @@
+import { API_URL, type LatLng } from "../api";
+
+export type HelpStatus = "ouverte" | "prise_en_charge" | "resolue" | "annulee" | "expiree";
+
+export interface HelpAlert {
+  id: string;
+  status: HelpStatus;
+  createdAt: string;
+  /** Présent seulement si un Gardien a accepté et a été retenu. */
+  guardian: { firstName: string; position: LatLng | null; silentForMs: number; arrived: boolean } | null;
+  codeWord: string | null;
+  messages: { from: "gardien" | "personne"; text: string; at: string }[];
+  helped: { confirmed: boolean | null } | null;
+  complaintRequired: boolean;
+}
+
+/** status 0 : serveur injoignable ou réponse illisible, donc résultat inconnu. */
+export class HelpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly reason?: "plainte_requise" | "limite_mensuelle",
+  ) {
+    super(message);
+  }
+}
+
+const TIMEOUT_MS = 8_000;
+
+async function call<T>(path: string, token?: string, method = "GET", body?: object): Promise<T> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(`${API_URL}/entraide${path}`, {
+      method,
+      signal: abort.signal,
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = (await res.json()) as T & { error?: unknown; reason?: HelpError["reason"] };
+    if (!res.ok) throw new HelpError(res.status, typeof data.error === "string" ? data.error : `Erreur ${res.status}`, data.reason);
+    return data;
+  } catch (e) {
+    if (e instanceof HelpError && e.status < 500) throw e;
+    throw new HelpError(0, "Pas de connexion au serveur");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export const helpApi = {
+  status: () => call<{ alerts: "ferme" | "test" }>("/statut"),
+  register: (firstName: string) => call<{ token: string }>("/personnes", undefined, "POST", { firstName }),
+  latest: (token: string) => call<{ alert: HelpAlert | null }>("/alertes/derniere", token).then((r) => r.alert),
+  /** Sans risque de doublon : le serveur renvoie l'alerte déjà en cours s'il y en a une. */
+  create: (token: string, position: LatLng) => call<HelpAlert>("/alertes", token, "POST", { position }),
+  move: (token: string, id: string, position: LatLng) => call<HelpAlert>(`/alertes/${id}/position`, token, "PUT", { position }),
+  stop: (token: string, id: string) => call<HelpAlert>(`/alertes/${id}/arreter`, token, "POST", {}),
+  message: (token: string, id: string, text: string) => call<HelpAlert>(`/alertes/${id}/messages`, token, "POST", { text }),
+  confirm: (token: string, id: string, helped: boolean) => call<HelpAlert>(`/alertes/${id}/confirmer`, token, "POST", { helped }),
+  complaint: (token: string, id: string, reference: string) => call<HelpAlert>(`/alertes/${id}/plainte`, token, "POST", { reference }),
+};
+
+export const isActive = (a: HelpAlert | null) => a?.status === "ouverte" || a?.status === "prise_en_charge";

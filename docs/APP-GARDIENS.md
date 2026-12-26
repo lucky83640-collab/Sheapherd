@@ -39,6 +39,19 @@ et « Simuler mon arrivée ». Ne jamais activer ce mode sur un serveur public :
 
 Code : `packages/core/src/guardians.ts` (règles), `apps/server/src/guardians/` (API `/entraide`).
 
+## Alerte depuis Sheapherd (test)
+
+L'espace SOS de l'app principale (`apps/mobile/src/guardians`) peut lancer une alerte, marquée **TEST**, toujours sous
+les appels au 17, au 112 et au 114. Elle n'apparaît que si le serveur l'ouvre : `SHEAPHERD_DEMO=1`, ou
+`SHEAPHERD_TEST_ALERTS=1` pour des essais avec de vrais Gardiens validés par la modération. Fermé par défaut.
+
+L'écran n'annonce un Gardien que si le serveur a répondu depuis moins de 20 s, qu'un Gardien a été **retenu** et qu'il
+a donné des nouvelles depuis moins de 60 s. Sinon il dit que personne n'a accepté, ou qu'on ne sait pas, et renvoie
+au 17. Règles et tests : `situation.ts`, `test/situation.test.ts`.
+
+Pour essayer : le serveur en démonstration, Sheapherd sur un téléphone, l'app des Gardiens sur un autre, à moins de 800 m.
+« Recommencer le test à zéro » lève la limite d'une alerte par mois, pour les essais seulement.
+
 ## Protection des personnes
 
 - Distances et temps montrés avant la sélection sont calculés depuis la zone approximative, tirée une seule fois :
@@ -52,7 +65,7 @@ Code : `packages/core/src/guardians.ts` (règles), `apps/server/src/guardians/` 
 ## Reste à faire avant un vrai lancement
 
 - [ ] Avis d'un avocat (sécurité privée / CNAPS, RGPD) : voir `LEGAL-SECURITE.md`
-- [ ] Envoi de l'alerte depuis le bouton SOS de l'app principale (`POST /entraide/alertes`)
+- [ ] Sortir l'alerte du bouton SOS de son statut de **test**, une fois les points ci-dessous réglés
 - [ ] Notifications push : aujourd'hui, l'app doit rester ouverte pour recevoir une alerte
 - [ ] Prestataire de vérification d'identité : l'app n'en collecte aucune, les demandes restent en attente
 - [ ] Vérification de l'abonnement, et comptes liés à un téléphone (sinon une réinscription contourne la limite)

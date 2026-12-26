@@ -2,6 +2,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api, type Plan } from "../api";
+import { HelpPanel } from "../guardians/HelpPanel";
+import { useHelpAlert } from "../guardians/useHelpAlert";
 import { colors, radius } from "../theme";
 import { ReportForm } from "./ReportForm";
 
@@ -9,11 +11,14 @@ const price = (cents: number) =>
   `${(cents / 100).toLocaleString("fr-FR", { minimumFractionDigits: cents % 100 ? 2 : 0 })} € / mois`;
 
 /**
- * Espace SOS, ouvert par le bouton rouge de la carte : appels d'urgence d'abord, puis l'abonnement.
+ * Espace SOS, ouvert par le bouton rouge de la carte : appels d'urgence d'abord, puis l'alerte aux Gardiens
+ * (en test, si le serveur l'ouvre), puis l'abonnement.
  * Les appels ne dépendent ni du serveur ni de l'abonnement.
  */
 export function SosSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const [reporting, setReporting] = useState(false);
+  // Ici et non dans la feuille : une alerte en cours continue d'être suivie quand on la referme.
+  const help = useHelpAlert(visible);
   const close = () => {
     setReporting(false);
     onClose();
@@ -21,7 +26,7 @@ export function SosSheet({ visible, onClose }: { visible: boolean; onClose: () =
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
-      <ScrollView style={styles.sheet} contentContainerStyle={styles.content}>
+      <ScrollView style={styles.sheet} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <Text style={styles.title}>{reporting ? "Signaler ici" : "Besoin d'aide ?"}</Text>
           <Pressable
@@ -38,6 +43,7 @@ export function SosSheet({ visible, onClose }: { visible: boolean; onClose: () =
         ) : (
           <>
             <EmergencyCalls />
+            <HelpPanel help={help} />
             <Subscription />
             <Pressable style={styles.report} onPress={() => setReporting(true)} accessibilityRole="button">
               <Ionicons name="megaphone-outline" size={18} color={colors.primary} />
@@ -112,7 +118,7 @@ function SmallCall({
   );
 }
 
-/** Description de l'abonnement. Le paiement et l'alerte aux Gardiens ne sont pas encore développés. */
+/** Description de l'abonnement. Le paiement n'est pas encore développé, et l'alerte aux Gardiens est en test. */
 function Subscription() {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [failed, setFailed] = useState(false);
@@ -145,7 +151,7 @@ function Subscription() {
         <Text style={styles.subscribeText}>S'abonner : bientôt disponible</Text>
       </View>
       <Text style={styles.note}>
-        L'alerte aux Gardiens et le paiement sont en préparation. En cas de danger, appelle le 17.
+        L'alerte aux Gardiens n'est pas encore un vrai service, et le paiement est en préparation. En cas de danger, appelle le 17.
       </Text>
     </View>
   );
