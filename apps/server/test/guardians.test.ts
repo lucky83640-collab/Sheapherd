@@ -51,7 +51,7 @@ async function retained() {
 
 beforeEach(() => {
   time = Date.parse("2026-12-10T12:00:00Z");
-  service = new GuardianService({ demo: false, activeSubscribers: () => 1_000, now: () => new Date(time) });
+  service = new GuardianService({ demo: false, testAlerts: true, activeSubscribers: () => 1_000, now: () => new Date(time) });
   app = createApp(store, { guardians: service, moderationToken: "secret-mod" });
 });
 
@@ -143,6 +143,28 @@ describe("alerte", () => {
     await g.post(`/moi/alertes/${id}/terminer`);
     expect(service.alerts[0]).toMatchObject({ status: "resolue", position: null, messages: [] });
     expect((await p.get(`/alertes/${id}`)).body.guardian).toBeNull();
+  });
+});
+
+describe("ouverture des alertes", () => {
+  it("refuse toute alerte tant que les essais ne sont pas ouverts", async () => {
+    service = new GuardianService({ demo: false, activeSubscribers: () => 0 });
+    app = createApp(store, { guardians: service });
+    const p = await newPerson();
+    expect((await request(app).get("/entraide/statut")).body).toEqual({ alerts: "ferme" });
+    expect((await p.post("/alertes", { position: VICTIM })).status).toBe(403);
+    expect(service.alerts).toHaveLength(0);
+  });
+
+  it("retrouve la dernière alerte et dit ce qui reste à faire", async () => {
+    const { p, g, id } = await retained();
+    expect((await p.get("/alertes/derniere")).body.alert).toMatchObject({ id, helped: null, complaintRequired: false });
+    await g.at(10);
+    await g.post(`/moi/alertes/${id}/terminer`);
+    expect((await p.get("/alertes/derniere")).body.alert).toMatchObject({ status: "resolue", helped: { confirmed: null }, complaintRequired: true });
+    await p.post(`/alertes/${id}/confirmer`, { helped: true });
+    await p.post(`/alertes/${id}/plainte`, { reference: "PV-123" });
+    expect((await p.get("/alertes/derniere")).body.alert).toMatchObject({ helped: { confirmed: true }, complaintRequired: false });
   });
 });
 

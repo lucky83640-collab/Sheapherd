@@ -35,6 +35,8 @@ export class HttpError extends Error {
 export interface Person {
   id: string;
   firstName: string;
+  /** Personne fictive du mode démonstration. */
+  simulated?: boolean;
 }
 
 export interface Guardian {
@@ -97,7 +99,7 @@ export class GuardianService {
   private tokens = new Map<string, { kind: "personne" | "gardien"; id: string }>();
 
   constructor(
-    readonly options: { demo: boolean; activeSubscribers: () => number; now?: () => Date } = { demo: false, activeSubscribers: () => 0 },
+    readonly options: { demo: boolean; testAlerts?: boolean; activeSubscribers: () => number; now?: () => Date } = { demo: false, activeSubscribers: () => 0 },
   ) {}
 
   now() {
@@ -124,6 +126,17 @@ export class GuardianService {
     return { id: person.id, token: this.issueToken("personne", person.id) };
   }
 
+  /** Les alertes ne sont acceptées qu'en essai : rien n'est encore prêt pour une vraie urgence. */
+  get acceptsAlerts() {
+    return this.options.demo || this.options.testAlerts === true;
+  }
+
+  /** Dernière alerte de la personne, pour reprendre après une coupure ou un redémarrage de l'app. */
+  latestAlert(personId: string): HelpAlert | null {
+    this.tick();
+    return this.alerts.filter((a) => a.personId === personId).at(-1) ?? null;
+  }
+
   permission(personId: string) {
     this.tick();
     const past = this.alerts
@@ -133,6 +146,7 @@ export class GuardianService {
   }
 
   createAlert(personId: string, position: LatLng): HelpAlert {
+    if (!this.acceptsAlerts) throw new HttpError(403, "L'alerte aux Gardiens n'est pas encore ouverte. Appelle le 17.");
     const permission = this.permission(personId);
     const active = this.alerts.find((a) => a.personId === personId && isActive(a));
     if (active) {
@@ -189,6 +203,10 @@ export class GuardianService {
         ? { firstName: guardian.firstName, position: guardian.position, seenAt: alert.guardianSeenAt, arrived: alert.arrivedAt !== null }
         : null,
       codeWord: guardian ? alert.codeWord : null,
+      /** Un Gardien est venu et l'aide est terminée : la personne peut confirmer. */
+      helped: alert.claim ? { confirmed: alert.claim.victimConfirmed ?? null } : null,
+      /** L'alerte compte dans la limite, donc une plainte est attendue avant la suivante. */
+      complaintRequired: !isActive(alert) && alert.guardianId !== null && !alert.complaintFiled,
       messages: alert.messages,
     };
   }
@@ -375,7 +393,7 @@ export class GuardianService {
     if (!alert.arrivedAt) throw new HttpError(409, "Tu n'es pas encore arrivé sur place");
     this.close(alert, "resolue");
     alert.claim = { id: randomUUID(), alertId: alert.id, guardianId: alert.guardianId!, status: "en_attente_plainte", proofs: [] };
-    if (this.options.demo) {
+    if (this.persons.get(alert.personId)?.simulated) {
       // Démonstration : la personne fictive confirme et porte plainte, pour montrer le suivi.
       this.fileComplaint(alert, "DEMO");
       this.confirmHelp(alert, true);
@@ -501,6 +519,7 @@ export class GuardianService {
   simulateAlert(g: Guardian) {
     if (!g.position || !g.available) throw new HttpError(409, "Mets-toi d'abord disponible");
     const { id } = this.registerPerson("Inès");
+    this.persons.get(id)!.simulated = true;
     return this.createAlert(id, { lat: g.position.lat + 0.0026, lng: g.position.lng + 0.0022 });
   }
 

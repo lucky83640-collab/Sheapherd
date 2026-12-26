@@ -58,6 +58,9 @@ export function guardiansRouter(service: GuardianService, moderationToken?: stri
   const person = (req: Request) => service.authenticate(bearer(req), "personne");
   const personAlert = (req: Request) => service.alertOfPerson(person(req), req.params.id);
 
+  /** Dit à l'app principale si l'alerte est proposée, et sous quelle forme. */
+  r.get("/statut", (_req, res) => res.json({ alerts: service.acceptsAlerts ? "test" : "ferme" }));
+
   // ---- Personne aidée ----
   r.post("/personnes", (req, res) => {
     res.status(201).json(service.registerPerson(parse(z.object({ firstName }), req.body).firstName));
@@ -66,6 +69,10 @@ export function guardiansRouter(service: GuardianService, moderationToken?: stri
   r.post("/alertes", (req, res) => {
     const id = person(req);
     res.status(201).json(service.personView(service.createAlert(id, parse(withPosition, req.body).position)));
+  });
+  r.get("/alertes/derniere", (req, res) => {
+    const alert = service.latestAlert(person(req));
+    res.json({ alert: alert && service.personView(alert) });
   });
   r.get("/alertes/:id", (req, res) => res.json(service.personView(personAlert(req))));
   r.put("/alertes/:id/position", (req, res) => {

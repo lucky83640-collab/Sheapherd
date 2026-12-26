@@ -7,13 +7,13 @@ Application de sécurité pour les femmes, les voyageurs et toute personne qui s
 - **SOS et entraide** : une alerte prévient les contacts et les **Gardiens** à proximité (personnes inscrites pour aider).
 - **Abonnement et récompenses** : une partie des abonnements finance un fonds. Un Gardien est récompensé uniquement si **une plainte a été déposée** et que **l'auteur a été retrouvé**.
 
-> Statut : prototype (v0.1). Les données incluses sont fictives (démo autour du Vieux-Port de Marseille).
+> Statut : prototype (v0.1). Marseille est couverte avec des données réelles (statistiques SSMSI, éclairage public, OpenStreetMap). Aucun signalement fictif : la liste est vide au démarrage.
 
 ## Structure
 
 ```
 packages/core   Logique métier en TypeScript, testée : score de danger, itinéraire sûr, règles de récompense
-apps/server     API REST (Express) : zones, signalements, itinéraires, alertes SOS, récompenses
+apps/server     API REST (Express) : vigilance, signalements, itinéraires, alertes SOS, récompenses
 apps/mobile     Application mobile (Expo / React Native) : carte, signalement, SOS, abonnements
 apps/gardien    Application des Gardiens (Expo / React Native) : voir docs/APP-GARDIENS.md
 docs/           Architecture, feuille de route, modèle d'abonnement, aspects légaux
@@ -43,12 +43,9 @@ Sur un téléphone (même Wi-Fi que l'ordinateur), l'app trouve toute seule l'ad
 
 | Méthode | Route | Rôle |
 |---|---|---|
-| GET | `/zones` | Zones avec score et niveau de danger |
-| GET | `/zones/at?lat=&lng=` | Niveau de danger à une position |
 | GET | `/vigilance?south=&west=&north=&east=&night=` | Niveaux de vigilance sur la grille H3 (Marseille) |
 | GET / POST | `/incidents` | Lire ou créer un signalement |
 | GET | `/itineraires?from=lat,lng&to=lat,lng&night=true` | 3 itinéraires à pied sur les rues de Marseille (OSM) |
-| GET | `/route?from=&to=&night=true` | Itinéraire de démonstration (ancien graphe fictif) |
 | GET | `/plans` | Offres d'abonnement |
 | POST | `/alerts` | Déclencher un SOS |
 | POST | `/alerts/:id/respond` | Un Gardien prend en charge l'alerte |
