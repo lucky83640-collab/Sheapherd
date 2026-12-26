@@ -40,7 +40,7 @@ describe("API", () => {
     expect((await proof("presence_gps")).body.status).toBe("en_attente_preuve");
     const done = await proof("attestation_officielle");
     expect(done.body.status).toBe("eligible");
-    // 1 000 abonnés × 4,99 € × 30 % = 1 497 € de fonds ; 0,5 % → 7,49 €, relevé au minimum de 20 €.
+    // 1 000 abonnés × 2 € × 30 % = 600 € de fonds ; 0,5 % → 3 €, relevé au minimum de 20 €.
     expect(done.body.amountCents).toBe(2000);
   });
 });

@@ -6,6 +6,7 @@ import MapView, { Marker, Polygon, Polyline, type LatLng as MapLatLng, type Regi
 import { api, type ItinerariesResponse, type LatLng, type VigilanceCell, type VigilanceResponse } from "../api";
 import { Glass } from "../components/Glass";
 import { MapControl } from "../components/MapControl";
+import { SosSheet } from "../components/SosSheet";
 import { ROUTE_COLORS, RoutePanel, formatDistance } from "../components/RoutePanel";
 import { ZoneToast } from "../components/ZoneToast";
 import { SearchBar } from "../components/SearchBar";
@@ -13,7 +14,7 @@ import type { Place } from "../geocoding";
 import { UserLocationMarker } from "../components/UserLocationMarker";
 import { pointInPolygon, remainingDistance } from "../geo";
 import { useUserLocation } from "../location/useUserLocation";
-import { WALK_M_PER_MIN, colors, radius, vigilanceFill, vigilanceSolid } from "../theme";
+import { WALK_M_PER_MIN, colors, radius, shadow, vigilanceFill, vigilanceSolid } from "../theme";
 
 const toCoord = (p: { lat: number; lng: number }) => ({ latitude: p.lat, longitude: p.lng });
 
@@ -31,6 +32,7 @@ export function MapScreen() {
   const mapRef = useRef<MapView>(null);
   const insets = useSafeAreaInsets();
   const [showVigilance, setShowVigilance] = useState(true);
+  const [showSos, setShowSos] = useState(false);
   /** Navigation en cours (après « Démarrer »). */
   const [navigating, setNavigating] = useState(false);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
@@ -152,7 +154,7 @@ export function MapScreen() {
         setFollow("off");
         mapRef.current?.fitToCoordinates(
           r.routes.flatMap((x) => x.positions.map(toCoord)),
-          { edgePadding: { top: insets.top + 90, right: 70, bottom: 380, left: 40 }, animated: true },
+          { edgePadding: { top: insets.top + 90, right: 70, bottom: 440, left: 40 }, animated: true },
         );
       })
       .catch((e: Error) => {
@@ -319,7 +321,7 @@ export function MapScreen() {
       <ZoneToast message={toast} top={insets.top + 4} />
 
       {/* En bas : légende à gauche, boutons à droite ; au-dessus, la carte des trajets ou d'une zone. */}
-      <View style={styles.bottom} pointerEvents="box-none">
+      <View style={[styles.bottom, { bottom: insets.bottom + 8 }]} pointerEvents="box-none">
         <View style={styles.bottomRow} pointerEvents="box-none">
           {!selected && !(itineraries && routes.length > 0 && !navigating) ? (
             <Glass>
@@ -351,6 +353,14 @@ export function MapScreen() {
           ) : (
             <View />
           )}
+          <Pressable
+            style={({ pressed }) => [styles.sos, pressed && styles.sosPressed]}
+            onPress={() => setShowSos(true)}
+            accessibilityRole="button"
+            accessibilityLabel="SOS : appels d'urgence et abonnement"
+          >
+            <Text style={styles.sosText}>SOS</Text>
+          </Pressable>
           <View style={styles.ctrls}>
             <MapControl
               primary
@@ -399,6 +409,8 @@ export function MapScreen() {
           </Glass>
         )}
       </View>
+
+      <SosSheet visible={showSos} onClose={() => setShowSos(false)} />
     </View>
   );
 }
@@ -507,8 +519,21 @@ const styles = StyleSheet.create({
   bannerEta: { fontSize: 17, color: colors.text, fontVariant: ["tabular-nums"] },
   stop: { backgroundColor: colors.danger, borderRadius: radius.button, paddingHorizontal: 16, paddingVertical: 9 },
   stopText: { color: "#FFFFFF", fontSize: 17, fontWeight: "600" },
-  bottom: { position: "absolute", left: 10, right: 10, bottom: 12, gap: 10 },
+  bottom: { position: "absolute", left: 10, right: 10, gap: 10 },
   bottomRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
+  sos: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: colors.danger,
+    borderWidth: 4,
+    borderColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+    ...shadow,
+  },
+  sosPressed: { opacity: 0.8 },
+  sosText: { color: "#FFFFFF", fontSize: 21, fontWeight: "800" },
   ctrls: { gap: 9 },
   legend: { padding: 12, gap: 6, maxWidth: 220 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 7 },

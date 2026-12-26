@@ -20,6 +20,7 @@
 - [ ] Vérification d'identité des Gardiens
 
 ## v0.4 Abonnement et récompenses
+- [ ] Alerte aux Gardiens depuis l'espace SOS, limitée à 1 par mois et par abonnement
 - [ ] Paiement de l'abonnement (Stripe Billing, Apple / Google in-app)
 - [ ] Fonds de récompenses et versements aux Gardiens (Stripe Connect)
 - [ ] Espace modération : vérification des plaintes et des issues d'enquête

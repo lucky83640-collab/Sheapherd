@@ -64,22 +64,24 @@ export interface RewardClaim {
   reason?: string;
 }
 
+/** Prix de l'abonnement Protection, décidé par Antoine le 26 déc. 2026. */
+export const PROTECTION_PRICE_CENTS = 200;
+
 export const SUBSCRIPTION_PLANS = [
   {
     id: "gratuit",
     name: "Gratuit",
     priceCentsPerMonth: 0,
-    features: ["Carte des zones", "Itinéraire sûr", "Signalement d'incidents", "SOS vers contacts"],
+    features: ["Carte des zones", "Itinéraire sûr", "Signalement d'incidents", "Appels d'urgence"],
   },
   {
     id: "protection",
     name: "Protection",
-    priceCentsPerMonth: 499,
+    priceCentsPerMonth: PROTECTION_PRICE_CENTS,
     features: [
-      "Tout le plan Gratuit",
-      "Alerte aux Gardiens à proximité",
-      "Partage de trajet en direct",
-      "Suivi de plainte et accompagnement",
+      "1 alerte par mois aux Gardiens proches",
+      "Non cumulable : une alerte non utilisée est perdue à la fin du mois",
+      "Après une alerte, il faut avoir porté plainte pour pouvoir en utiliser une autre",
     ],
   },
   {
@@ -122,7 +124,7 @@ export interface RewardContext {
 
 export const DEFAULT_REWARD_CONTEXT: RewardContext = {
   activeSubscribers: 0,
-  subscriptionPriceCents: 499,
+  subscriptionPriceCents: PROTECTION_PRICE_CENTS,
   alreadyAwardedCents: 0,
   guardianPastRewards: 0,
 };
