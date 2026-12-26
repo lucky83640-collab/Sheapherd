@@ -10,9 +10,11 @@ import { RoutePanel, formatDistance, routeColor } from "../components/RoutePanel
 import { ZoneToast } from "../components/ZoneToast";
 import { SearchBar } from "../components/SearchBar";
 import type { Place } from "../geocoding";
+import { WidgetSheet } from "../components/WidgetSheet";
 import { UserLocationMarker } from "../components/UserLocationMarker";
 import { pointInPolygon, remainingDistance } from "../geo";
 import { useUserLocation } from "../location/useUserLocation";
+import { ZoneWidget } from "../../modules/zone-widget";
 import { WALK_M_PER_MIN, colors, outline, radius, vigilanceFill, vigilanceSolid } from "../theme";
 
 const toCoord = (p: { lat: number; lng: number }) => ({ latitude: p.lat, longitude: p.lng });
@@ -45,6 +47,13 @@ export function MapScreen() {
   const [destinationLabel, setDestinationLabel] = useState<string | null>(null);
   const location = useUserLocation();
   const { position } = location;
+  const [showWidgetSheet, setShowWidgetSheet] = useState(false);
+
+  // Tient le widget à jour pendant que l'app est ouverte (sans effet si l'option n'est pas activée).
+  useEffect(() => {
+    if (position?.accuracy == null) return;
+    void ZoneWidget?.update(position.lat, position.lng, position.accuracy, position.timestamp).catch(() => {});
+  }, [position]);
 
   const [vigilance, setVigilance] = useState<VigilanceResponse | null>(null);
   const [selected, setSelected] = useState<VigilanceCell | null>(null);
@@ -327,6 +336,8 @@ export function MapScreen() {
         )}
       </View>
 
+      <WidgetSheet visible={showWidgetSheet} onClose={() => setShowWidgetSheet(false)} />
+
       <ZoneToast message={toast} top={insets.top + 4} />
 
       {/* En bas : légende à gauche, boutons à droite ; au-dessus, la carte des trajets ou d'une zone. */}
@@ -384,6 +395,9 @@ export function MapScreen() {
               selected={night}
               onPress={() => setNight((n) => !n)}
             />
+            {ZoneWidget && !navigating && (
+              <MapControl icon="apps-outline" label="Widget de zone" onPress={() => setShowWidgetSheet(true)} />
+            )}
           </View>
         </View>
 
@@ -487,7 +501,7 @@ function LocationConsentCard({
       <Text style={styles.consentText}>
         {off
           ? "Active la localisation dans les réglages du téléphone pour voir où tu es."
-          : "Sheapherd utilise ta position uniquement pendant que l'app est ouverte, pour te montrer les zones autour de toi. Elle reste sur ton téléphone : elle n'est ni envoyée ni enregistrée, sauf si tu déclenches un SOS ou un signalement."}
+          : "Sheapherd utilise ta position pendant que l'app est ouverte, pour te montrer les zones autour de toi, et dans le widget si tu l'ajoutes. Elle reste sur ton téléphone : elle n'est ni envoyée ni enregistrée, sauf si tu déclenches un SOS ou un signalement, ou si tu actives la mise à jour du widget."}
       </Text>
       <Pressable
         style={styles.button}
