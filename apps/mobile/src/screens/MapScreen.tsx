@@ -25,6 +25,8 @@ import { distanceMeters, pointInPolygon } from "../geo";
 import { useUserLocation } from "../location/useUserLocation";
 import { profileOf } from "../navigation/guidance";
 import { useGuidance } from "../navigation/useGuidance";
+import { isNight } from "../sun";
+import { useNow } from "../useNow";
 import { colors, radius, shadow, noDataFill, noDataSolid, vigilanceFill, vigilanceSolid } from "../theme";
 
 const toCoord = (p: { lat: number; lng: number }) => ({ latitude: p.lat, longitude: p.lng });
@@ -64,7 +66,9 @@ export function MapScreen() {
   const [routing, setRouting] = useState(false);
   /** Départ utilisé quand la position n'est pas disponible : centre de la carte au moment de l'appui long. */
   const [fallbackOrigin, setFallbackOrigin] = useState<LatLng | null>(null);
-  const [night, setNight] = useState(new Date().getHours() >= 20 || new Date().getHours() < 7);
+  /** Jour ou nuit d'après le soleil, à l'endroit regardé pour les zones et au départ pour les trajets. */
+  const now = useNow();
+  const night = isNight(now, { lat: region.latitude, lng: region.longitude });
   const [error, setError] = useState<string | null>(null);
   /** Dernier chargement des zones impossible faute de serveur. */
   const [serverDown, setServerDown] = useState(false);
@@ -167,6 +171,7 @@ export function MapScreen() {
 
   const origin: LatLng | null = position ? { lat: position.lat, lng: position.lng } : fallbackOrigin;
   // Le départ n'est recalculé que si l'on s'est déplacé d'environ 50 m, pas à chaque position GPS.
+  const routeNight = origin ? isNight(now, origin) : night;
   const originKey = origin ? `${origin.lat.toFixed(3)},${origin.lng.toFixed(3)}` : null;
 
   const navigatingRef = useRef(false);
@@ -178,7 +183,7 @@ export function MapScreen() {
     let cancelled = false;
     setRouting(true);
     api
-      .itineraries(origin, destination, night)
+      .itineraries(origin, destination, routeNight)
       .then((r) => {
         // Une réponse demandée avant « Démarrer » ne doit pas remplacer le trajet que l'on suit.
         if (cancelled || navigatingRef.current) return;
@@ -202,7 +207,7 @@ export function MapScreen() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [destination, originKey, night]);
+  }, [destination, originKey, routeNight]);
 
   const clearRoute = () => {
     setDestination(null);
@@ -242,7 +247,7 @@ export function MapScreen() {
     position,
     destination,
     profile: navProfile,
-    night,
+    night: routeNight,
     onReroute: (response, index) => {
       const route = response.routes[index];
       setItineraries(response);
@@ -443,12 +448,6 @@ export function MapScreen() {
                 onPress={() => setShowVigilance((v) => !v)}
               />
             )}
-            <MapControl
-              icon={night ? "moon" : "sunny-outline"}
-              label={night ? "Mode nuit activé" : "Mode jour activé"}
-              selected={night}
-              onPress={() => setNight((n) => !n)}
-            />
           </View>
         </View>
 
@@ -465,7 +464,7 @@ export function MapScreen() {
                   onClose={clearRoute}
                   onStart={startNavigation}
                   attribution={itineraries.attribution}
-                  night={night}
+                  night={routeNight}
                 />
               ) : null}
               {shownError && <Text style={styles.error}>{shownError}</Text>}
