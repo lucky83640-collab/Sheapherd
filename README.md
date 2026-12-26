@@ -15,6 +15,7 @@ Application de sécurité pour les femmes, les voyageurs et toute personne qui s
 packages/core   Logique métier en TypeScript, testée : score de danger, itinéraire sûr, règles de récompense
 apps/server     API REST (Express) : zones, signalements, itinéraires, alertes SOS, récompenses
 apps/mobile     Application mobile (Expo / React Native) : carte, signalement, SOS, abonnements
+apps/gardien    Application des Gardiens (Expo / React Native) : voir docs/APP-GARDIENS.md
 docs/           Architecture, feuille de route, modèle d'abonnement, aspects légaux
 ```
 

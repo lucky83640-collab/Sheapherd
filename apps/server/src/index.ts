@@ -2,7 +2,9 @@ import { networkInterfaces } from "node:os";
 import { createApp } from "./app.js";
 
 const port = Number(process.env.PORT ?? 4000);
-createApp().listen(port, () => {
+const demo = process.env.SHEAPHERD_DEMO === "1";
+if (demo) console.log("Mode démonstration : identités validées d'office, alertes fictives.");
+createApp(undefined, { demo, moderationToken: process.env.SHEAPHERD_MODERATION_TOKEN || undefined }).listen(port, () => {
   console.log(`Sheapherd API sur http://localhost:${port}`);
   // Adresses joignables depuis un téléphone sur le même Wi-Fi.
   for (const addrs of Object.values(networkInterfaces())) {

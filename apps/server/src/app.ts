@@ -3,6 +3,8 @@ import express, { type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { DANGER_LABELS, SUBSCRIPTION_PLANS, evaluateClaim, planRoutes, safestRoute, zoneAt } from "@sheapherd/core";
+import { guardiansRouter } from "./guardians/router.js";
+import { GuardianService } from "./guardians/service.js";
 import { Store } from "./store.js";
 
 const latLng = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
@@ -46,7 +48,15 @@ const proofInput = z.object({
   moderatorId: z.string().min(1),
 });
 
-export function createApp(store = new Store()) {
+export interface AppOptions {
+  /** Entraide : identités validées d'office et alertes fictives. Jamais sur un serveur public. */
+  demo?: boolean;
+  /** Jeton de la modération de l'entraide. Absent : modération fermée. */
+  moderationToken?: string;
+  guardians?: GuardianService;
+}
+
+export function createApp(store = new Store(), options: AppOptions = {}) {
   const app = express();
   app.use(cors());
   app.use(express.json());
@@ -201,6 +211,11 @@ export function createApp(store = new Store()) {
     );
     res.json(store.claims[idx]);
   });
+
+  // Entraide : alertes aux Gardiens et app des Gardiens
+  const guardians =
+    options.guardians ?? new GuardianService({ demo: options.demo ?? false, activeSubscribers: () => store.activeSubscribers });
+  app.use("/entraide", guardiansRouter(guardians, options.moderationToken));
 
   return app;
 }

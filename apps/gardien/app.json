@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "Sheapherd Gardien",
+    "slug": "sheapherd-gardien",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "app.sheapherd.gardien",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Sheapherd Gardien utilise ta position, seulement quand tu es disponible, pour te proposer les alertes proches et te guider."
+      }
+    },
+    "android": {
+      "package": "app.sheapherd.gardien",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#007AFF"
+      },
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
+      ]
+    },
+    "extra": {
+      "apiUrl": "http://localhost:4000"
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#8E8E93",
+          "image": "./assets/logo-tile.png",
+          "imageWidth": 110
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Sheapherd Gardien utilise ta position, seulement quand tu es disponible, pour te proposer les alertes proches et te guider.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Pour filmer une preuve pendant une aide. La vidéo reste sur ton téléphone.",
+          "microphonePermission": "Pour enregistrer le son de la preuve filmée.",
+          "photosPermission": false
+        }
+      ],
+      "expo-secure-store"
+    ]
+  }
+}
