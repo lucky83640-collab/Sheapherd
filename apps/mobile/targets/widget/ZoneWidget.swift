@@ -10,6 +10,7 @@ struct ZoneWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "ZoneWidget", provider: ZoneProvider()) { entry in
       ZoneView(state: entry.state)
+        .environment(\.locale, Locale(identifier: "fr_FR")) // textes en français, dates aussi
         .containerBackground(.background, for: .widget)
     }
     .configurationDisplayName("Ma zone")
@@ -48,7 +49,7 @@ struct ZoneView: View {
       VStack(alignment: .leading, spacing: 4) {
         header(zone)
         Spacer(minLength: 0)
-        Text(zone.quartier).font(.headline).lineLimit(2).minimumScaleFactor(0.8).privacySensitive()
+        Text(zone.quartier).font(.headline).lineLimit(1).minimumScaleFactor(0.6).privacySensitive()
         Text(zone.area).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8).privacySensitive()
         Spacer(minLength: 0)
         LevelBar(level: zone.level)
@@ -64,7 +65,8 @@ struct ZoneView: View {
   @ViewBuilder private var medium: some View {
     if case .current(let zone, let seen) = state {
       VStack(alignment: .leading, spacing: 5) {
-        HStack(alignment: .firstTextBaseline) {
+        HStack {
+          logo
           Text(zone.quartier).font(.title3.bold()).lineLimit(1).minimumScaleFactor(0.7).privacySensitive()
           Spacer()
           dayNight(zone)
@@ -84,10 +86,14 @@ struct ZoneView: View {
 
   private func header(_ zone: Zone) -> some View {
     HStack {
-      Image("logo").resizable().scaledToFit().frame(width: 24, height: 24).accessibilityHidden(true)
+      logo
       Spacer()
       dayNight(zone)
     }
+  }
+
+  private var logo: some View {
+    Image("logo").resizable().scaledToFit().frame(width: 24, height: 24).accessibilityHidden(true)
   }
 
   private func dayNight(_ zone: Zone) -> some View {
@@ -163,8 +169,8 @@ struct ZoneView: View {
     switch state {
     case .current: return ("location.fill", "", "", "")
     case .stale(let quartier, let seen):
-      let time = seen.formatted(.dateTime.weekday(.abbreviated).hour().minute())
-      return ("clock.arrow.circlepath", "Zone à actualiser", "Zone à actualiser", "Vu à \(quartier), \(time). Ouvre Sheapherd.")
+      let time = seen.formatted(.dateTime.weekday(.abbreviated).hour().minute().locale(Locale(identifier: "fr_FR")))
+      return ("clock.arrow.circlepath", "Zone à actualiser", "Zone à actualiser", "\(quartier), \(time). Ouvre Sheapherd pour actualiser.")
     case .outside: return ("map", "Pas de données ici", "Pas de données ici", "Sheapherd couvre Marseille pour l'instant.")
     case .imprecise:
       return ("location.slash", "Position trop floue", "Position trop floue", "Active « Position exacte » pour Sheapherd dans Réglages.")

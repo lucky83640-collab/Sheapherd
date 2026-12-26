@@ -1,5 +1,6 @@
 import CoreLocation
 import ExpoModulesCore
+import WidgetKit
 
 public class ZoneWidgetModule: Module {
   public func definition() -> ModuleDefinition {
@@ -36,6 +37,10 @@ public class ZoneWidgetAppDelegateSubscriber: ExpoAppDelegateSubscriber {
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
     ZoneLocationService.shared.resume()
+    // Quand on quitte l'app, iOS laisse encore le widget lire la position : bon moment pour l'actualiser.
+    NotificationCenter.default.addObserver(
+      forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+    ) { _ in WidgetCenter.shared.reloadAllTimelines() }
     return true
   }
 }

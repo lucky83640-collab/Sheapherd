@@ -135,8 +135,9 @@ final class ZoneLocationService: NSObject, CLLocationManagerDelegate {
 
   func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
     guard isEnabled, let location = locations.last else { return }
-    // Le réveil « changement d'antenne » donne une position grossière : on attend la précise.
-    if location.horizontalAccuracy > Self.goodAccuracy {
+    // Le réveil « changement d'antenne » donne une position grossière, ou gardée en mémoire par iOS :
+    // on attend la précise et récente.
+    if location.horizontalAccuracy > Self.goodAccuracy || location.timestamp.timeIntervalSinceNow < -60 {
       coarseLocation = location
       requestFix()
     } else {
