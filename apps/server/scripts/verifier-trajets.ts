@@ -2,7 +2,7 @@
  * Vérification automatique des trajets : tire au hasard des départs et des arrivées dans une liste de communes,
  * calcule les trajets de jour et de nuit, et contrôle chacun d'eux. Voir docs/VERIFICATION-TRAJETS.md.
  *
- * Usage : RUES_DIR=… npx tsx scripts/verifier-trajets.ts <communes.json> <sortie> [part] [parts]
+ * Usage : [GRAINE=1] RUES_DIR=… npx tsx scripts/verifier-trajets.ts <communes.json> <sortie> [part] [parts]
  *   communes.json : [{ code, nom, population, trajets }] ; sortie : préfixe des fichiers produits.
  */
 import { readFileSync, writeFileSync } from "node:fs";
@@ -37,7 +37,7 @@ for (const [d, n] of [...load].sort((a, b) => b[1] - a[1])) {
 const cities = all.filter((c) => bins[+part].depts.has(deptOf(c.code))).sort((a, b) => deptOf(a.code).localeCompare(deptOf(b.code)));
 
 /** Tirage reproductible. */
-let seed = 20261226;
+let seed = Number(process.env.GRAINE ?? 20261226);
 function random() {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);

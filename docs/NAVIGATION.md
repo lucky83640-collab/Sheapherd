@@ -36,7 +36,8 @@ Deux fichiers, produits par `apps/server/scripts/import-rues.mjs` : `rues.bin` (
 compressées) et `rues.json` (index). Le serveur ne lit que les tuiles autour du trajet demandé et en garde au plus
 1,5 million de tronçons en mémoire (`RUES_MAX_TRONCONS`).
 
-- **Toute la France** : trop gros pour le dépôt. À poser sur le serveur, puis `RUES_DIR=/chemin/du/dossier`.
+- **Toute la France** : 21,3 millions de tronçons, 342 Mo, trop gros pour le dépôt. Mémoire du serveur : environ 500 Mo
+  (330 Mo avec `RUES_MAX_TRONCONS=500000`, un peu plus lent) ; prévoir 1 Go. À poser sur le serveur, puis `RUES_DIR=/chemin/du/dossier`.
 - **Marseille seulement** : `apps/server/data/rues/`, dans le dépôt, utilisé si `RUES_DIR` n'est pas défini (tests, développement).
 
 ### Ce qu'un piéton peut emprunter
