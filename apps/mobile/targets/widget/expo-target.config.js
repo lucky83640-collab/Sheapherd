@@ -7,8 +7,6 @@ module.exports = (config) => ({
   bundleIdentifier: ".widget",
   deploymentTarget: "17.0",
   frameworks: ["SwiftUI", "WidgetKit", "CoreLocation"],
-  // Fond crème du logo (src/theme.ts), brun foncé quand le téléphone est en mode sombre.
-  colors: { cream: { light: "#FBF6EE", dark: "#2A1E18" } },
   images: { logo: "../../assets/widget-logo.png" },
   entitlements: {
     "com.apple.security.application-groups": config.ios.entitlements["com.apple.security.application-groups"],

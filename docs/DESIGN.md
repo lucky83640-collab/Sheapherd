@@ -29,7 +29,7 @@ rouge sombre `#AA101C`. La légende montre toujours les 5 niveaux. Ces couleurs 
 - **Logo** : hache et bâton de berger sur un même manche, fond crème `#FBF6EE`. Source :
   `apps/mobile/assets/logo/logo.svg` ; l'icône de l'app en est une version épaissie, lisible en petit.
 - Barre d'onglets iOS avec icônes ; SOS toujours en rouge.
-- **Widget « Ma zone »** (voir `docs/WIDGET.md`) : fond crème, brun foncé en mode sombre, mêmes couleurs de vigilance. Bouton
+- **Widget « Ma zone »** (voir `docs/WIDGET.md`) : fond système iOS (clair ou sombre), logo, couleurs de vigilance. Bouton
   dans les contrôles de la carte pour l'activer.
 
 Code : `apps/mobile/src/theme.ts`, `components/Glass.tsx`, `components/MapControl.tsx`,

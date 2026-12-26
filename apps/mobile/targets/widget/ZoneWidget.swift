@@ -10,7 +10,7 @@ struct ZoneWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "ZoneWidget", provider: ZoneProvider()) { entry in
       ZoneView(state: entry.state)
-        .containerBackground(Color("cream"), for: .widget)
+        .containerBackground(.background, for: .widget)
     }
     .configurationDisplayName("Ma zone")
     .description("Le quartier où tu es et son niveau de vigilance.")
@@ -20,11 +20,11 @@ struct ZoneWidget: Widget {
 
 /// Mêmes couleurs que `vigilanceSolid` (apps/mobile/src/theme.ts).
 private let levelColors: [Color] = [
-  Color(red: 0.204, green: 0.659, blue: 0.325),
+  Color(red: 0.204, green: 0.780, blue: 0.349),
   Color(red: 1.000, green: 0.800, blue: 0.000),
   Color(red: 1.000, green: 0.584, blue: 0.000),
-  Color(red: 0.941, green: 0.314, blue: 0.118),
-  Color(red: 0.667, green: 0.063, blue: 0.110),
+  Color(red: 1.000, green: 0.369, blue: 0.227),
+  Color(red: 0.898, green: 0.224, blue: 0.208),
 ]
 
 struct ZoneView: View {

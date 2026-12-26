@@ -2,7 +2,7 @@ import * as Location from "expo-location";
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { ZoneWidget } from "../../modules/zone-widget";
-import { colors, outline, radius } from "../theme";
+import { colors, radius } from "../theme";
 
 /** Explique le widget « Ma zone » et recueille l'accord pour le suivi quand l'app est fermée. */
 export function WidgetSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
@@ -113,12 +113,12 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   title: { fontSize: 22, fontWeight: "700", color: colors.text },
   close: { fontSize: 17, fontWeight: "600", color: colors.primary },
-  card: { backgroundColor: colors.surface, borderRadius: radius.card, ...outline, padding: 16, gap: 10 },
+  card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, gap: 10 },
   cardTitle: { fontSize: 17, fontWeight: "600", color: colors.text },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   flex: { flex: 1 },
   text: { fontSize: 15, lineHeight: 21, color: colors.text },
   note: { fontSize: 13, lineHeight: 18, color: colors.muted },
-  button: { backgroundColor: colors.primary, borderRadius: radius.button, ...outline, padding: 13, alignItems: "center" },
+  button: { backgroundColor: colors.primary, borderRadius: radius.button, padding: 13, alignItems: "center" },
   buttonText: { color: colors.onPrimary, fontWeight: "600", fontSize: 16 },
 });
