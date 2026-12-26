@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { cellToBoundary, cellToChildren, cellToLatLng, getHexagonAreaAvg, latLngToCell, polygonToCells } from "h3-js";
+import { cellToBoundary, cellToChildren, cellToLatLng, latLngToCell, polygonToCells } from "h3-js";
 import {
   NO_DATA_LABEL,
   VIGILANCE_LABELS,
@@ -14,15 +14,27 @@ import {
   type Place,
   type VigilanceLevel,
 } from "@sheapherd/core";
+import { AreaLayer, type AreaKind, type HotSpot } from "./areas.js";
 
 /** Résolution H3 la plus fine : 9 ≈ cellules de 0,1 km² (~170 m de côté). */
 export const H3_RESOLUTION = 9;
-/** Résolutions précalculées pour les vues larges (data/france/apercu.json.gz). La 8 est calculée à la demande. */
-export const OVERVIEW_RESOLUTIONS = [7, 6, 5, 4] as const;
-/** Nombre de cellules visé par écran : au-delà, on passe à une grille plus large. */
-const CELLS_PER_VIEW = 700;
+/** Vue intermédiaire : secteurs d'environ 1 km. */
+export const SECTOR_RESOLUTION = 8;
+/**
+ * Découpage affiché selon la surface visible (km², marge de l'app comprise). Chaque seuil garde
+ * quelques centaines de formes à l'écran au plus : lisible, et fluide sur un téléphone.
+ */
+const VIEW_LIMITS: [number, ViewKind][] = [
+  [75, "cellule"],
+  [600, "secteur"],
+  [9_000, "commune"],
+  [130_000, "intercommunalite"],
+  [Infinity, "departement"],
+];
 /** Départements gardés en mémoire (chacun pèse quelques Mo une fois décodé). */
 const MAX_LOADED = 12;
+
+export type ViewKind = "cellule" | "secteur" | AreaKind;
 
 export interface BBox {
   south: number;
@@ -44,6 +56,8 @@ export interface VigilanceCell extends CellVigilance {
   area: string | null;
   /** Quartier historique de la cellule (Marseille seulement). */
   quartier: string | null;
+  /** Vues larges : part de l'activité (%) située en zone élevée ou très élevée. null pour une cellule fine. */
+  highShare: number | null;
 }
 
 /** [code, nom, indice, indicateurs publiés, éclairage éteint la nuit, polygones (différences, 1e-4 degré)] */
@@ -84,7 +98,7 @@ interface Located {
 
 const NOWHERE: Place = { establishments: 0, shops: 0, bars: 0, stops: 0, station: false };
 const dataDir = new URL("../../data/", import.meta.url);
-const readGz = <T>(name: string) => JSON.parse(gunzipSync(readFileSync(new URL(name, dataDir))).toString("utf8")) as T;
+export const readGz = <T>(name: string) => JSON.parse(gunzipSync(readFileSync(new URL(name, dataDir))).toString("utf8")) as T;
 const readJson = <T>(name: string) => JSON.parse(readFileSync(new URL(name, dataDir), "utf8")) as T;
 
 const SSMSI_URL =
@@ -204,11 +218,6 @@ class Marseille {
   }
 }
 
-interface OverviewFile {
-  /** Par résolution : [cellule, niveau de jour, niveau de nuit] ; -1 = pas de données. */
-  [resolution: string]: [string, number, number][];
-}
-
 /**
  * Grille de vigilance de toute la France. Les départements sont lus à la demande : un petit serveur
  * ne garde en mémoire que ceux que l'on regarde. Le score est recalculé à chaque requête
@@ -220,7 +229,7 @@ export class VigilanceGrid {
   );
   private loaded = new Map<string, Department>();
   private lamps = loadLamps("marseille-eclairage.json");
-  private overview: Map<number, Map<string, [number, number]>> | null = null;
+  private areas: AreaLayer | null = null;
 
   get departments() {
     return this.index.map((d) => d.code);
@@ -255,35 +264,23 @@ export class VigilanceGrid {
     return out;
   }
 
-  /** Cellules dont le centre est dans le rectangle, à la finesse adaptée à sa taille. */
-  query(
-    bbox: BBox,
-    incidents: Incident[],
-    night: boolean,
-    limit = 1500,
-  ): { cells: VigilanceCell[]; truncated: boolean; resolution: number; sources: Source[] } {
-    const resolution = resolutionFor(bbox);
-    const ring = [
-      [bbox.south, bbox.west],
-      [bbox.north, bbox.west],
-      [bbox.north, bbox.east],
-      [bbox.south, bbox.east],
-    ];
+  /** Zones du rectangle, découpées selon sa taille : du département à la cellule de 170 m. */
+  query(bbox: BBox, incidents: Incident[], night: boolean, limit = 2500): VigilanceView {
+    const kind = viewKindFor(bbox);
     const cells: VigilanceCell[] = [];
+    let hotSpots: HotSpot[] = [];
     let marseille = false;
-    if (resolution <= OVERVIEW_RESOLUTIONS[0]) {
-      const levels = this.loadOverview().get(resolution)!;
-      // Vue très large : le rectangle peut couvrir le globe, on parcourt plutôt les cellules françaises.
-      const wanted =
-        resolution === OVERVIEW_RESOLUTIONS.at(-1) ? [...levels.keys()].filter((h3) => inBox(cellToLatLng(h3), bbox)) : polygonToCells(ring, resolution);
-      for (const h3 of wanted) {
-        const pair = levels.get(h3);
-        if (pair) cells.push(sectorCell(h3, pair[night ? 1 : 0], null));
-      }
-    } else {
+    if (kind === "cellule" || kind === "secteur") {
+      const resolution = kind === "cellule" ? H3_RESOLUTION : SECTOR_RESOLUTION;
+      const ring = [
+        [bbox.south, bbox.west],
+        [bbox.north, bbox.west],
+        [bbox.north, bbox.east],
+        [bbox.south, bbox.east],
+      ];
       const byCell = groupIncidents(incidents);
       for (const h3 of polygonToCells(ring, resolution)) {
-        if (resolution === H3_RESOLUTION) {
+        if (kind === "cellule") {
           const v = this.evaluate(h3, byCell, night);
           if (!v) continue;
           marseille ||= v.located.quartier != null;
@@ -293,12 +290,17 @@ export class VigilanceGrid {
             polygon: boundary(h3),
             area: v.located.area.name,
             quartier: v.located.quartier,
+            highShare: null,
           });
         } else {
           const s = this.sector(h3, byCell, night);
-          if (s) cells.push(sectorCell(h3, s.value == null ? -1 : valueToLevel(s.value), s.area));
+          if (s) cells.push(s);
         }
       }
+    } else {
+      this.areas ??= new AreaLayer();
+      cells.push(...this.areas.query(kind, bbox, night));
+      hotSpots = this.areas.hot(bbox, night);
     }
     const sources = marseille && this.lamps
       ? [
@@ -308,20 +310,42 @@ export class VigilanceGrid {
           NATIONAL_SOURCES.at(-1)!,
         ]
       : NATIONAL_SOURCES;
-    return { cells: cells.slice(0, limit), truncated: cells.length > limit, resolution, sources };
+    return {
+      kind,
+      // Les versions installées de l'app reconnaissent le détail à la résolution 9.
+      resolution: kind === "cellule" ? H3_RESOLUTION : SECTOR_RESOLUTION,
+      cells: cells.slice(0, limit),
+      truncated: cells.length > limit,
+      hotSpots,
+      sources,
+    };
   }
 
-  /** Moyenne d'une cellule large : ses cellules fines, pondérées par leur activité. */
-  private sector(h3: string, byCell: Map<string, Incident[]>, night: boolean): { value: number | null; area: string } | null {
-    const center = this.find(centerChild(h3));
+  /** Moyenne d'un secteur : ses cellules fines, pondérées par leur activité. */
+  private sector(h3: string, byCell: Map<string, Incident[]>, night: boolean): VigilanceCell | null {
+    const [lat, lng] = cellToLatLng(h3);
+    const centerCell = latLngToCell(lat, lng, H3_RESOLUTION);
+    const center = this.find(centerCell);
+    if (!center) return null;
     const mean = new WeightedLevel();
     for (const child of cellToChildren(h3, H3_RESOLUTION)) {
       const place = this.find(child)?.department.places.get(child);
       if (place) mean.add(this.evaluate(child, byCell, night)!.vigilance.value, place.establishments);
     }
-    if (!center) return null;
-    const value = mean.empty ? this.evaluate(centerChild(h3), byCell, night)!.vigilance.value : mean.value;
-    return { value, area: center.located.area.name };
+    // Secteur sans aucune activité (forêt, montagne) : niveau de son centre.
+    if (mean.empty) mean.add(this.evaluate(centerCell, byCell, night)!.vigilance.value, 0);
+    const level = mean.level;
+    return {
+      h3,
+      polygon: boundary(h3),
+      level: level < 0 ? null : (level as VigilanceLevel),
+      label: level < 0 ? NO_DATA_LABEL : VIGILANCE_LABELS[level as VigilanceLevel],
+      value: null,
+      area: center.located.area.name,
+      quartier: center.located.quartier,
+      highShare: level < 0 ? null : mean.highShare,
+      factors: [{ label: "Moyenne d'un secteur d'environ 1 km", effect: 1 }],
+    };
   }
 
   /** Niveau d'une cellule fine, ou null si elle est hors de France. */
@@ -365,72 +389,63 @@ export class VigilanceGrid {
     }
     return null;
   }
-
-  private loadOverview() {
-    this.overview ??= new Map(
-      Object.entries(readGz<OverviewFile>("france/apercu.json.gz")).map(([res, rows]) => [
-        Number(res),
-        new Map(rows.map(([c, day, night]) => [longId(c, Number(res)), [day, night] as [number, number]])),
-      ]),
-    );
-    return this.overview;
-  }
 }
 
-/** Moyenne pondérée des niveaux connus ; « sans données » si la majorité du poids n'a pas de chiffres. */
+/**
+ * Moyenne des niveaux connus ; « sans données » si la majorité de l'activité est dans des communes sans chiffres.
+ * La part en zone élevée est toujours pondérée par l'activité.
+ */
 export class WeightedLevel {
   private sum = 0;
+  private weight = 0;
   private known = 0;
   private unknown = 0;
-  add(value: number | null, establishments: number) {
-    const w = establishments + 0.1;
-    if (value == null) this.unknown += w;
-    else {
-      this.sum += value * w;
-      this.known += w;
+  private high = 0;
+  /** `weight` : poids dans la moyenne. Par défaut l'activité ; 1 pour que chaque lieu habité compte autant. */
+  add(value: number | null, establishments: number, weight = establishments + 0.1) {
+    if (value == null) {
+      this.unknown += establishments + 0.1;
+      return;
     }
+    this.sum += value * weight;
+    this.weight += weight;
+    this.known += establishments + 0.1;
+    if (valueToLevel(value) >= 3) this.high += establishments;
   }
   get empty() {
     return this.known + this.unknown === 0;
   }
   get value(): number | null {
-    return this.known >= this.unknown && this.known > 0 ? this.sum / this.known : null;
+    return this.known >= this.unknown && this.known > 0 ? this.sum / this.weight : null;
+  }
+  /** Niveau de la moyenne, ou -1 sans données. */
+  get level() {
+    return this.value == null ? -1 : valueToLevel(this.value);
+  }
+  /** Part (%) de l'activité connue en zone élevée ou très élevée. */
+  get highShare() {
+    return this.known > 0 ? Math.round((100 * this.high) / this.known) : 0;
   }
 }
 
-function sectorCell(h3: string, level: number, area: string | null): VigilanceCell {
-  const known = level >= 0;
-  return {
-    h3,
-    polygon: boundary(h3),
-    level: known ? (level as VigilanceLevel) : null,
-    label: known ? VIGILANCE_LABELS[level as VigilanceLevel] : NO_DATA_LABEL,
-    value: null,
-    area,
-    quartier: null,
-    factors: [{ label: "Moyenne du secteur : zoome pour voir le détail", effect: 1 }],
-  };
+export interface VigilanceView {
+  kind: ViewKind;
+  resolution: number;
+  cells: VigilanceCell[];
+  truncated: boolean;
+  hotSpots: HotSpot[];
+  sources: Source[];
 }
 
-export function resolutionFor(b: BBox): number {
+export function viewKindFor(b: BBox): ViewKind {
   const km2 = (b.north - b.south) * 111.2 * (b.east - b.west) * 111.2 * Math.cos((((b.north + b.south) / 2) * Math.PI) / 180);
-  for (let res = H3_RESOLUTION; res > 4; res--) {
-    if (km2 / getHexagonAreaAvg(res, "km2") <= CELLS_PER_VIEW) return res;
-  }
-  return 4;
+  return VIEW_LIMITS.find(([max]) => km2 <= max)![1];
 }
 
-/** Les identifiants sont stockés sans leur préfixe (« 8 » + résolution) ni leurs « f » de fin. */
-export const shortId = (h3: string) => h3.slice(2).replace(/f+$/, "");
-const longId = (short: string, resolution = H3_RESOLUTION) => `8${resolution}${short}`.padEnd(15, "f");
-
-/** Cellule fine située au centre d'une cellule large. */
-function centerChild(h3: string) {
-  const [lat, lng] = cellToLatLng(h3);
-  return latLngToCell(lat, lng, H3_RESOLUTION);
-}
-
-const boundary = (h3: string) => cellToBoundary(h3).map(([lat, lng]) => ({ lat, lng }));
+/** Les identifiants sont stockés sans leur préfixe (« 89 ») ni leurs « f » de fin. */
+const longId = (short: string) => `89${short}`.padEnd(15, "f");
+const round5 = (x: number) => Math.round(x * 1e5) / 1e5;
+const boundary = (h3: string) => cellToBoundary(h3).map(([lat, lng]) => ({ lat: round5(lat), lng: round5(lng) }));
 
 export function groupIncidents(incidents: Incident[]) {
   const map = new Map<string, Incident[]>();
@@ -485,7 +500,7 @@ function decodeShape(polygons: number[][][]): Shape {
   return { polygons: out, box: boxOf(out) };
 }
 
-function boxOf(polygons: number[][][]): BBox {
+export function boxOf(polygons: number[][][]): BBox {
   const box = { south: 90, west: 180, north: -90, east: -180 };
   for (const [outer] of polygons) {
     for (let i = 0; i < outer.length; i += 2) {
