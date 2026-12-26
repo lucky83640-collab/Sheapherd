@@ -10,6 +10,11 @@
       "bundleIdentifier": "app.sheapherd",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Sheapherd utilise ta position pour afficher les zones à risque autour de toi et calculer un itinéraire sûr."
+      },
+      "entitlements": {
+        "keychain-access-groups": [
+          "$(AppIdentifierPrefix)app.sheapherd.shared"
+        ]
       }
     },
     "android": {
@@ -40,9 +45,11 @@
         {
           "locationWhenInUsePermission": "Sheapherd utilise ta position pour afficher les zones à risque autour de toi et calculer un itinéraire sûr.",
           "isIosBackgroundLocationEnabled": false,
-          "isAndroidBackgroundLocationEnabled": false
+          "isAndroidBackgroundLocationEnabled": false,
+          "locationAlwaysAndWhenInUsePermission": "Avec « Toujours », le widget Sheapherd affiche la zone où tu es même quand l'app est fermée. Ta position reste sur ton téléphone."
         }
-      ]
+      ],
+      "@bacons/apple-targets"
     ]
   }
 }
