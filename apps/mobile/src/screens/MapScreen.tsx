@@ -40,6 +40,11 @@ const DEFAULT_REGION = { latitude: 43.2965, longitude: 5.377, latitudeDelta: 0.0
 type FollowMode = "off" | "follow" | "compass";
 
 const FOLLOW_ZOOM = 17;
+/**
+ * Même cadrage pour Apple Plans, qui ignore `zoom` et attend la hauteur de la caméra (m).
+ * Sans hauteur, la vue inclinée du mode boussole s'éloigne un peu plus à chaque position.
+ */
+const FOLLOW_ALTITUDE = { follow: 1000, compass: 500 };
 /** Finesse H3 du détail (~170 m). Plus la carte est dézoomée, plus le serveur renvoie des secteurs larges. */
 const DETAIL_RESOLUTION = 9;
 /** Marge autour de l'écran (~300 m) : de près, le centre de la zone où l'on marche peut être hors de l'écran. */
@@ -87,6 +92,8 @@ export function MapScreen() {
   const [loading, setLoading] = useState(false);
   const [follow, setFollow] = useState<FollowMode>("follow");
   const centeredOnce = useRef(false);
+  /** Dernier mode appliqué à la caméra. */
+  const framedMode = useRef<FollowMode | null>(null);
 
   // Charge les cellules de vigilance de la zone visible (attend que la carte soit immobile).
   useEffect(() => {
@@ -133,12 +140,16 @@ export function MapScreen() {
   useEffect(() => {
     if (!position || !mapRef.current) return;
     if (follow === "off" && centeredOnce.current) return;
+    const mode = follow === "compass" ? "compass" : "follow";
+    // En mode boussole, le cadrage est fixe. Sinon, on ne le règle qu'en changeant de mode, pour garder le zoom choisi à la main.
+    const reframe = mode === "compass" || framedMode.current !== mode;
+    framedMode.current = mode;
     mapRef.current.animateCamera(
       {
         center: toCoord(position),
-        heading: follow === "compass" ? position.heading ?? 0 : 0,
-        pitch: follow === "compass" ? 45 : 0,
-        ...(centeredOnce.current ? {} : { zoom: FOLLOW_ZOOM }),
+        heading: mode === "compass" ? position.heading ?? 0 : 0,
+        pitch: mode === "compass" ? 45 : 0,
+        ...(reframe ? { zoom: FOLLOW_ZOOM, altitude: FOLLOW_ALTITUDE[mode] } : {}),
       },
       { duration: centeredOnce.current ? 400 : 800 },
     );
@@ -155,10 +166,9 @@ export function MapScreen() {
 
   const onLocatePress = () => {
     if (location.status !== "watching") return void location.start();
+    // Le cadrage est refait par l'effet qui suit la position.
+    framedMode.current = null;
     setFollow((f) => (f === "follow" ? "compass" : "follow"));
-    if (position) {
-      mapRef.current?.animateCamera({ center: toCoord(position), zoom: FOLLOW_ZOOM }, { duration: 400 });
-    }
   };
 
   // Appui long sur la carte : destination. Départ : ma position, sinon le centre de la carte.
