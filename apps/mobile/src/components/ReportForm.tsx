@@ -13,7 +13,8 @@ const CATEGORIES = [
   { id: "autre", label: "Autre" },
 ];
 
-export function ReportScreen() {
+/** Signalement d'un incident à la position actuelle. Il sert au calcul des zones de vigilance. */
+export function ReportForm() {
   const [category, setCategory] = useState("vol");
   const [severity, setSeverity] = useState(3);
   const [message, setMessage] = useState<string | null>(null);
@@ -32,42 +33,47 @@ export function ReportScreen() {
 
   return (
     <View style={styles.root}>
-      <Text style={styles.title}>Signaler un incident</Text>
       <View style={styles.chips}>
         {CATEGORIES.map((c) => (
-          <Pressable key={c.id} onPress={() => setCategory(c.id)} style={[styles.chip, category === c.id && styles.chipOn]}>
-            <Text style={category === c.id ? styles.chipTextOn : styles.chipText}>{c.label}</Text>
-          </Pressable>
+          <Chip key={c.id} label={c.label} on={category === c.id} onPress={() => setCategory(c.id)} />
         ))}
       </View>
       <Text style={styles.label}>Gravité : {severity}/5</Text>
       <View style={styles.chips}>
         {[1, 2, 3, 4, 5].map((n) => (
-          <Pressable key={n} onPress={() => setSeverity(n)} style={[styles.chip, severity === n && styles.chipOn]}>
-            <Text style={severity === n ? styles.chipTextOn : styles.chipText}>{n}</Text>
-          </Pressable>
+          <Chip key={n} label={String(n)} on={severity === n} onPress={() => setSeverity(n)} />
         ))}
       </View>
       <Pressable style={styles.button} onPress={submit} accessibilityRole="button">
-        <Text style={styles.buttonText}>Envoyer</Text>
+        <Text style={styles.buttonText}>Envoyer à ma position</Text>
       </Pressable>
       {message && <Text style={styles.message}>{message}</Text>}
-      <Text style={styles.note}>En cas de danger immédiat, appelle le 17 (police) ou le 112.</Text>
     </View>
   );
 }
 
+function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[styles.chip, on && styles.chipOn]}
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+    >
+      <Text style={on ? styles.chipTextOn : styles.chipText}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  root: { flex: 1, padding: 20, gap: 14 },
-  title: { fontSize: 34, fontWeight: "700", color: colors.text },
+  root: { gap: 14 },
   label: { color: colors.text, fontWeight: "600" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { backgroundColor: colors.surface, borderRadius: radius.pill, paddingVertical: 10, paddingHorizontal: 14 },
   chipOn: { backgroundColor: colors.primary },
   chipText: { color: colors.text },
-  chipTextOn: { color: "#fff", fontWeight: "600" },
+  chipTextOn: { color: "#FFFFFF", fontWeight: "600" },
   button: { backgroundColor: colors.primary, borderRadius: radius.button, padding: 14, alignItems: "center" },
-  buttonText: { color: "#fff", fontWeight: "600", fontSize: 17 },
+  buttonText: { color: "#FFFFFF", fontWeight: "600", fontSize: 17 },
   message: { color: colors.text },
-  note: { color: colors.muted, marginTop: "auto" },
 });

@@ -1,0 +1,189 @@
+import { Ionicons } from "@expo/vector-icons";
+import { useEffect, useState } from "react";
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { api, type Plan } from "../api";
+import { colors, radius } from "../theme";
+import { ReportForm } from "./ReportForm";
+
+const price = (cents: number) =>
+  `${(cents / 100).toLocaleString("fr-FR", { minimumFractionDigits: cents % 100 ? 2 : 0 })} € / mois`;
+
+/**
+ * Espace SOS, ouvert par le bouton rouge de la carte : appels d'urgence d'abord, puis l'abonnement.
+ * Les appels ne dépendent ni du serveur ni de l'abonnement.
+ */
+export function SosSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const [reporting, setReporting] = useState(false);
+  const close = () => {
+    setReporting(false);
+    onClose();
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
+      <ScrollView style={styles.sheet} contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <Text style={styles.title}>{reporting ? "Signaler ici" : "Besoin d'aide ?"}</Text>
+          <Pressable
+            onPress={reporting ? () => setReporting(false) : close}
+            accessibilityRole="button"
+            accessibilityLabel={reporting ? "Revenir à l'espace SOS" : "Fermer"}
+            hitSlop={12}
+          >
+            <Text style={styles.done}>{reporting ? "Retour" : "Fermer"}</Text>
+          </Pressable>
+        </View>
+        {reporting ? (
+          <ReportForm />
+        ) : (
+          <>
+            <EmergencyCalls />
+            <Subscription />
+            <Pressable style={styles.report} onPress={() => setReporting(true)} accessibilityRole="button">
+              <Ionicons name="megaphone-outline" size={18} color={colors.primary} />
+              <Text style={styles.reportText}>Signaler un incident ici</Text>
+            </Pressable>
+          </>
+        )}
+      </ScrollView>
+    </Modal>
+  );
+}
+
+function EmergencyCalls() {
+  const [error, setError] = useState<string | null>(null);
+  const open = (url: string, fallback: string) => () => {
+    Linking.openURL(url).catch(() => setError(fallback));
+  };
+  return (
+    <View style={styles.group}>
+      <Pressable
+        style={({ pressed }) => [styles.police, pressed && styles.pressed]}
+        onPress={open("tel:17", "Impossible de lancer l'appel. Compose le 17.")}
+        accessibilityRole="button"
+      >
+        <Ionicons name="call" size={30} color="#FFFFFF" />
+        <View>
+          <Text style={styles.policeText}>Appeler le 17</Text>
+          <Text style={styles.policeSub}>Police secours</Text>
+        </View>
+      </Pressable>
+      <View style={styles.row}>
+        <SmallCall
+          icon="call-outline"
+          title="112"
+          sub="Urgences en Europe"
+          onPress={open("tel:112", "Impossible de lancer l'appel. Compose le 112.")}
+        />
+        <SmallCall
+          icon="chatbubble-outline"
+          title="SMS au 114"
+          sub="Si tu ne peux pas parler"
+          onPress={open("sms:114", "Impossible d'ouvrir les messages. Écris un SMS au 114.")}
+        />
+      </View>
+      {error && <Text style={styles.error}>{error}</Text>}
+      <Text style={styles.note}>Toujours gratuit et illimité, avec ou sans abonnement.</Text>
+    </View>
+  );
+}
+
+function SmallCall({
+  icon,
+  title,
+  sub,
+  onPress,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  sub: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.small, pressed && styles.pressed]}
+      onPress={onPress}
+      accessibilityRole="button"
+    >
+      <Ionicons name={icon} size={22} color={colors.danger} />
+      <Text style={styles.smallTitle}>{title}</Text>
+      <Text style={styles.smallSub}>{sub}</Text>
+    </Pressable>
+  );
+}
+
+/** Description de l'abonnement. Le paiement et l'alerte aux Gardiens ne sont pas encore développés. */
+function Subscription() {
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    api
+      .plans()
+      .then((plans) => setPlan(plans.find((p) => p.id === "protection") ?? null))
+      .catch(() => setFailed(true));
+  }, []);
+
+  if (failed) return <Text style={styles.note}>L'abonnement ne peut pas s'afficher sans connexion.</Text>;
+  if (!plan) return null;
+  return (
+    <View style={styles.card}>
+      <View style={styles.header}>
+        <Text style={styles.planName}>Abonnement {plan.name}</Text>
+        <Text style={styles.price}>{price(plan.priceCentsPerMonth)}</Text>
+      </View>
+      <Text style={styles.planText}>
+        En cas de danger, tu préviens les Gardiens proches de toi : des personnes qui se sont proposées pour aider.
+      </Text>
+      {plan.features.map((f) => (
+        <View key={f} style={styles.feature}>
+          <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
+          <Text style={styles.featureText}>{f}</Text>
+        </View>
+      ))}
+      <View style={styles.subscribe} accessibilityRole="button" accessibilityState={{ disabled: true }}>
+        <Text style={styles.subscribeText}>S'abonner : bientôt disponible</Text>
+      </View>
+      <Text style={styles.note}>
+        L'alerte aux Gardiens et le paiement sont en préparation. En cas de danger, appelle le 17.
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  sheet: { flex: 1, backgroundColor: colors.surfaceMuted },
+  content: { padding: 20, paddingBottom: 40, gap: 18 },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
+  title: { fontSize: 28, fontWeight: "700", color: colors.text },
+  done: { fontSize: 17, fontWeight: "600", color: colors.primary },
+  group: { gap: 10 },
+  police: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 14,
+    backgroundColor: colors.danger,
+    borderRadius: radius.card,
+    paddingVertical: 20,
+  },
+  policeText: { color: "#FFFFFF", fontSize: 24, fontWeight: "700" },
+  policeSub: { color: "#FFFFFF", fontSize: 15 },
+  row: { flexDirection: "row", gap: 10 },
+  small: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.card, padding: 14, gap: 3, alignItems: "flex-start" },
+  smallTitle: { fontSize: 17, fontWeight: "600", color: colors.text },
+  smallSub: { fontSize: 13, color: colors.muted },
+  pressed: { opacity: 0.7 },
+  note: { fontSize: 13, color: colors.muted, textAlign: "center" },
+  error: { color: colors.danger, textAlign: "center" },
+  card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, gap: 10 },
+  planName: { flexShrink: 1, fontSize: 20, fontWeight: "700", color: colors.text },
+  price: { fontSize: 17, fontWeight: "600", color: colors.primary },
+  planText: { fontSize: 15, lineHeight: 21, color: colors.text },
+  feature: { flexDirection: "row", gap: 8 },
+  featureText: { flex: 1, fontSize: 15, lineHeight: 20, color: colors.text },
+  subscribe: { backgroundColor: colors.surfaceMuted, borderRadius: radius.button, padding: 14, alignItems: "center" },
+  subscribeText: { fontSize: 17, fontWeight: "600", color: colors.muted },
+  report: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 8 },
+  reportText: { fontSize: 16, color: colors.primary },
+});

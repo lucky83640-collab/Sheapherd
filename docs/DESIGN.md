@@ -16,8 +16,10 @@ Sheapherd reprend le style de **Kamto**, l'autre app d'Antoine : un look iOS nat
 - **Alerte** façon notification iOS, avec l'icône de l'app, quand on entre dans une zone de vigilance modérée ou plus
   (vibration à partir de « élevée »), et quand on en sort.
 - **Démarrage** : écran gris systemGray (#8E8E93), icône de l'app (logo sur fond crème) et nom en capitales blanches.
-- **Autres écrans** : fond gris groupé d'iOS, grands titres, cartes blanches sans contour.
-- Barre d'onglets iOS avec icônes ; SOS toujours en rouge.
+- **Un seul écran**, comme Kamto : pas d'onglets. Un bouton rond rouge **SOS** reste toujours visible sur la carte.
+- **Espace SOS** (panneau iOS) : d'abord les appels (17, 112, SMS au 114), puis la description de l'abonnement,
+  puis un lien discret « Signaler un incident ici ». Les appels ne dépendent jamais du serveur ni de l'abonnement.
 
 Code : `apps/mobile/src/theme.ts`, `components/Glass.tsx`, `components/MapControl.tsx`,
-`components/SearchBar.tsx`, `components/RoutePanel.tsx`, `components/ZoneToast.tsx`.
+`components/SearchBar.tsx`, `components/RoutePanel.tsx`, `components/ZoneToast.tsx`,
+`components/SosSheet.tsx`, `components/ReportForm.tsx`.

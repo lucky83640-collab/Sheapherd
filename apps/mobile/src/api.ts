@@ -127,6 +127,5 @@ export const api = {
     ),
   report: (body: { position: LatLng; category: string; severity: number }) =>
     call("/incidents", { method: "POST", body: JSON.stringify(body) }),
-  sos: (userId: string) => call<{ id: string; status: string }>("/alerts", { method: "POST", body: JSON.stringify({ userId }) }),
   plans: () => call<Plan[]>("/plans"),
 };
