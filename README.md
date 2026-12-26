@@ -7,7 +7,7 @@ Application de sécurité pour les femmes, les voyageurs et toute personne qui s
 - **SOS et entraide** : une alerte prévient les contacts et les **Gardiens** à proximité (personnes inscrites pour aider).
 - **Abonnement et récompenses** : une partie des abonnements finance un fonds. Un Gardien est récompensé uniquement si **une plainte a été déposée** et que **l'auteur a été retrouvé**.
 
-> Statut : prototype (v0.1). Marseille est couverte avec des données réelles (statistiques SSMSI, éclairage public, OpenStreetMap). Aucun signalement fictif : la liste est vide au démarrage.
+> Statut : prototype (v0.1). Les zones de vigilance couvrent toute la France avec des données réelles (statistiques SSMSI, Sirene, arrêts de transport, éclairage) ; les trajets couvrent Marseille (OpenStreetMap). Aucun signalement fictif : la liste est vide au démarrage.
 
 ## Structure
 
@@ -42,7 +42,7 @@ Sur un téléphone (même Wi-Fi que l'ordinateur), l'app trouve toute seule l'ad
 
 | Méthode | Route | Rôle |
 |---|---|---|
-| GET | `/vigilance?south=&west=&north=&east=&night=` | Niveaux de vigilance sur la grille H3 (Marseille) |
+| GET | `/vigilance?south=&west=&north=&east=&night=` | Niveaux de vigilance sur la grille H3 (toute la France) |
 | GET / POST | `/incidents` | Lire ou créer un signalement |
 | GET | `/itineraires?from=lat,lng&to=lat,lng&night=true` | 3 itinéraires à pied sur les rues de Marseille (OSM) |
 | GET | `/plans` | Offres d'abonnement |

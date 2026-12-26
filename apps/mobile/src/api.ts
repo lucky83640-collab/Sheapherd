@@ -24,9 +24,10 @@ export interface LatLng {
 export interface VigilanceCell {
   h3: string;
   polygon: LatLng[];
-  level: 0 | 1 | 2 | 3 | 4;
+  /** null : pas de données officielles publiées pour cette commune. */
+  level: 0 | 1 | 2 | 3 | 4 | null;
   label: string;
-  value: number;
+  value: number | null;
   area: string | null;
   quartier: string | null;
   factors: { label: string; effect: number }[];
@@ -43,6 +44,8 @@ export interface VigilanceResponse {
   night: boolean;
   demo: boolean;
   truncated: boolean;
+  /** Finesse de la grille : 9 = détail ; moins = moyenne par secteur, quand la carte est dézoomée. */
+  resolution: number;
   sources: VigilanceSource[];
   cells: VigilanceCell[];
 }

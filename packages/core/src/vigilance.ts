@@ -2,14 +2,17 @@ import { incidentWeight } from "./risk.js";
 import type { Incident } from "./types.js";
 
 /**
- * Niveaux de vigilance d'une cellule de la grille (H3 résolution 9, ~0,1 km²).
+ * Niveaux de vigilance d'une cellule de la grille (H3 résolution 9, ~0,1 km²), partout en France.
  *
  * Méthode (voir docs/VIGILANCE.md) :
- *   Vigilance = Prior_arrondissement × Environnement(jour/nuit) × θ_signalements
+ *   Vigilance = Prior_commune × Lieu(jour|nuit) / Lieu_moyen_commune × Nuit × θ_signalements
  *
- * - Le prior vient du taux SSMSI de l'arrondissement. Son influence est plafonnée :
- *   c'est une toile de fond, pas un verdict.
- * - L'environnement ne compte que la nuit pour l'instant : éclairage public.
+ * - Le prior vient des chiffres SSMSI de la commune (de l'arrondissement à Paris, Lyon et Marseille),
+ *   rapportés à la moyenne nationale. Son influence est plafonnée.
+ * - Le chiffre officiel est une moyenne pour toute la commune : on le répartit entre les cellules selon
+ *   le type de lieu (rues commerçantes, gares, bars le soir, quartiers calmes). Diviser par la moyenne
+ *   de la commune évite de compter deux fois l'effet de son centre.
+ * - À lieu égal, la nuit n'est jamais plus basse que le jour.
  * - θ vaut 1 tant que la cellule n'a pas au moins MIN_DISTINCT_REPORTERS
  *   signalants distincts, puis il est lissé (bayésien empirique) et plafonné.
  *
@@ -26,25 +29,40 @@ export const VIGILANCE_LABELS: Record<VigilanceLevel, string> = {
   4: "Vigilance très élevée",
 };
 
-/** Taux de faits d'un arrondissement (SSMSI), déjà filtré sur les catégories pertinentes. */
+/** Indice SSMSI d'une commune ou d'un arrondissement. */
 export interface AreaPrior {
   code: string;
   name: string;
-  /** Taux relatif de l'arrondissement (indice SSMSI, 1 = arrondissement médian). */
-  rate: number;
+  /** Indice SSMSI (1 = moyenne nationale), ou null si la commune n'a pas assez de chiffres publiés. */
+  rate: number | null;
+}
+
+/** Ce que l'on sait du lieu lui-même (Sirene, arrêts de transport). */
+export interface Place {
+  /** Établissements actifs de toute nature : indique si la cellule est bâtie. */
+  establishments: number;
+  /** Commerces, restaurants, bars et hôtels. */
+  shops: number;
+  bars: number;
+  /** Quais et arrêts de transport en commun. */
+  stops: number;
+  station: boolean;
 }
 
 export interface VigilanceContext {
-  /** Taux de référence de la ville (médiane des arrondissements) pour normaliser les priors. */
-  referenceRate: number;
-  /** Signalements attendus par cellule en moyenne sur la ville (pour le lissage). */
+  /** Effet de lieu moyen de la commune, de jour, pondéré par l'activité (voir averagePlaceEffect). */
+  averagePlace: number;
+  /** Signalements attendus par cellule en moyenne sur la commune (pour le lissage). */
   expectedReportsPerCell: number;
 }
 
 export interface CellInput {
   prior: AreaPrior | undefined;
-  /** Nombre de points lumineux dans la cellule, ou null si la donnée n'est pas importée. */
+  place: Place;
+  /** Points lumineux dans la cellule, ou null si la ville n'a pas publié son inventaire. */
   lamps: number | null;
+  /** Éclairage de la commune probablement éteint en cœur de nuit (satellite), null si inconnu. */
+  lightsOff: boolean | null;
   /** Signalements situés dans la cellule. */
   incidents: Incident[];
 }
@@ -56,11 +74,14 @@ export interface VigilanceFactor {
 }
 
 export interface CellVigilance {
-  level: VigilanceLevel;
+  /** null : pas de données (chiffres officiels non publiés et pas assez de signalements). */
+  level: VigilanceLevel | null;
   label: string;
-  value: number;
+  value: number | null;
   factors: VigilanceFactor[];
 }
+
+export const NO_DATA_LABEL = "Pas de données";
 
 export const MIN_DISTINCT_REPORTERS = 3;
 /** Poids du prior de lissage, en « signalements fictifs ». */
@@ -68,24 +89,60 @@ export const SMOOTHING_K = 5;
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
-/** Effet du prior d'arrondissement : racine du ratio, bornée entre 0,7 et 1,4. */
-export function priorEffect(prior: AreaPrior | undefined, referenceRate: number): number {
-  if (!prior || referenceRate <= 0) return 1;
-  return clamp(Math.sqrt(prior.rate / referenceRate), 0.7, 1.4);
+/** Effet du prior officiel : racine de l'indice, bornée entre 0,7 et 1,6. */
+export function priorEffect(prior: AreaPrior | undefined): number {
+  if (!prior || prior.rate == null) return 1;
+  return clamp(Math.sqrt(prior.rate), 0.7, 1.6);
 }
 
+/** Pôle de transport : 1 % des cellules desservies les plus denses en arrêts, ou gare avec correspondances. */
+export const isHub = (p: Place) => p.stops >= 7 || (p.station && p.stops >= 3);
+
 /**
- * Effet de l'éclairage la nuit, d'après le nombre de points lumineux dans la cellule (~0,1 km²).
- * À Marseille, la médiane est de 33 par cellule éclairée. ≥ 30 : ×0,85 ; < 10 : ×1,3. Le jour : 1.
+ * Effet du lieu. Le jour, la foule (rues commerçantes, gares) favorise les vols ; les secteurs calmes sont plus bas.
+ * La nuit, les bars et les pôles de transport comptent davantage, et un secteur désert n'est plus un avantage.
+ */
+export function placeEffect(p: Place, night: boolean): { effect: number; factors: VigilanceFactor[] } {
+  const factors: VigilanceFactor[] = [];
+  let effect = 1;
+  const apply = (label: string, x: number) => {
+    effect *= x;
+    factors.push({ label, effect: x });
+  };
+  if (p.shops >= 60) apply("Rues commerçantes très fréquentées", 1.35);
+  else if (p.shops >= 25) apply("Rues commerçantes fréquentées", 1.2);
+  else if (p.shops < 8 && !night) apply(p.establishments > 0 ? "Secteur calme" : "Secteur peu bâti", 0.9);
+  if (isHub(p)) apply(p.station ? "Gare et correspondances" : "Pôle de transport", 1.15);
+  if (night && p.bars >= 4) apply("Plusieurs bars ouverts le soir", 1.2);
+  return { effect, factors };
+}
+
+/** Effet de lieu moyen d'une commune, de jour, pondéré par le nombre d'établissements de chaque cellule. */
+export function averagePlaceEffect(places: Iterable<Place>): number {
+  let sum = 0;
+  let weight = 0;
+  for (const p of places) {
+    sum += placeEffect(p, false).effect * p.establishments;
+    weight += p.establishments;
+  }
+  return weight > 0 ? sum / weight : 1;
+}
+
+/** À lieu égal, la vigilance monte la nuit : moins de passage, moins de visibilité. */
+export const NIGHT_EFFECT = 1.1;
+
+/**
+ * Effet de l'éclairage la nuit. Inventaire des lampadaires s'il existe (Marseille : médiane de 33 par
+ * cellule éclairée), sinon extinction nocturne de la commune vue par satellite. Le jour : 1.
+ * Le bonus d'une rue bien éclairée reste plus petit que NIGHT_EFFECT : la nuit ne passe jamais sous le jour.
  */
 export const WELL_LIT_LAMPS = 30;
 export const DARK_LAMPS = 10;
 
-export function lightingEffect(lamps: number | null, night: boolean): number {
-  if (!night || lamps == null) return 1;
-  if (lamps >= WELL_LIT_LAMPS) return 0.85;
-  if (lamps >= DARK_LAMPS) return 1;
-  return 1.3;
+export function lightingEffect(lamps: number | null, lightsOff: boolean | null, night: boolean): number {
+  if (!night) return 1;
+  if (lamps != null) return lamps >= WELL_LIT_LAMPS ? 0.92 : lamps >= DARK_LAMPS ? 1 : 1.2;
+  return lightsOff ? 1.1 : 1;
 }
 
 /**
@@ -103,23 +160,34 @@ export function reportsEffect(incidents: Incident[], expectedPerCell: number, no
   return clamp((n + SMOOTHING_K * m) / ((1 + SMOOTHING_K) * m), 0.8, 2.5);
 }
 
+/** 1 = moyenne nationale de jour : un lieu ordinaire reste dans les deux premiers niveaux, même la nuit. */
 export function valueToLevel(value: number): VigilanceLevel {
-  if (value >= 2) return 4;
-  if (value >= 1.5) return 3;
-  if (value >= 1.15) return 2;
-  if (value >= 0.95) return 1;
+  if (value >= 2.2) return 4;
+  if (value >= 1.7) return 3;
+  if (value >= 1.3) return 2;
+  if (value >= 1) return 1;
   return 0;
 }
 
 export function cellVigilance(cell: CellInput, ctx: VigilanceContext, night: boolean, now = new Date()): CellVigilance {
-  const p = priorEffect(cell.prior, ctx.referenceRate);
-  const l = lightingEffect(cell.lamps, night);
+  const p = priorEffect(cell.prior);
+  const place = placeEffect(cell.place, night);
+  const l = lightingEffect(cell.lamps, cell.lightsOff, night);
   const r = reportsEffect(cell.incidents, ctx.expectedReportsPerCell, now);
+  const known = cell.prior?.rate != null;
   const factors: VigilanceFactor[] = [];
-  if (cell.prior) factors.push({ label: `Statistiques officielles du ${cell.prior.name}`, effect: round(p) });
-  if (l !== 1) factors.push({ label: l < 1 ? "Rue bien éclairée la nuit" : "Peu d'éclairage la nuit", effect: l });
+  if (known) factors.push({ label: `Statistiques officielles : ${cell.prior!.name}`, effect: round(p) });
+  else factors.push({ label: "Chiffres officiels non publiés pour cette commune (trop peu de faits enregistrés)", effect: 1 });
+  factors.push(...place.factors);
+  if (night) factors.push({ label: "Nuit", effect: NIGHT_EFFECT });
+  if (l !== 1) {
+    const label = cell.lamps == null ? "Éclairage public probablement éteint en cœur de nuit" : l < 1 ? "Rue bien éclairée la nuit" : "Peu d'éclairage la nuit";
+    factors.push({ label, effect: l });
+  }
   if (r !== 1) factors.push({ label: "Signalements récents d'utilisatrices et utilisateurs", effect: round(r) });
-  const value = round(p * l * r);
+  // Sans chiffre officiel ni signalements suffisants, on n'invente pas de niveau.
+  if (!known && r === 1) return { level: null, label: NO_DATA_LABEL, value: null, factors };
+  const value = round(((p * place.effect) / ctx.averagePlace) * (night ? NIGHT_EFFECT : 1) * l * r);
   const level = valueToLevel(value);
   return { level, label: VIGILANCE_LABELS[level], value, factors };
 }

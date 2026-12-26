@@ -27,7 +27,7 @@ import { useUserLocation } from "../location/useUserLocation";
 import { ZoneWidget } from "../../modules/zone-widget";
 import { profileOf } from "../navigation/guidance";
 import { useGuidance } from "../navigation/useGuidance";
-import { colors, radius, shadow, vigilanceFill, vigilanceSolid } from "../theme";
+import { colors, radius, shadow, noDataFill, noDataSolid, vigilanceFill, vigilanceSolid } from "../theme";
 
 const toCoord = (p: { lat: number; lng: number }) => ({ latitude: p.lat, longitude: p.lng });
 
@@ -38,8 +38,8 @@ const DEFAULT_REGION = { latitude: 43.2965, longitude: 5.377, latitudeDelta: 0.0
 type FollowMode = "off" | "follow" | "compass";
 
 const FOLLOW_ZOOM = 17;
-/** Au-delà de ce zoom arrière, on n'affiche plus la grille (trop de cellules). */
-const MAX_GRID_DELTA = 0.06;
+/** Finesse H3 du détail (~170 m). Plus la carte est dézoomée, plus le serveur renvoie des secteurs larges. */
+const DETAIL_RESOLUTION = 9;
 /** Marge autour de l'écran (~300 m) : de près, le centre de la zone où l'on marche peut être hors de l'écran. */
 const GRID_MARGIN = { lat: 0.0027, lng: 0.0037 };
 
@@ -84,11 +84,8 @@ export function MapScreen() {
   const [follow, setFollow] = useState<FollowMode>("follow");
   const centeredOnce = useRef(false);
 
-  const tooFar = region.latitudeDelta > MAX_GRID_DELTA;
-
   // Charge les cellules de vigilance de la zone visible (attend que la carte soit immobile).
   useEffect(() => {
-    if (tooFar) return;
     let cancelled = false;
     const timer = setTimeout(() => {
       setLoading(true);
@@ -117,7 +114,7 @@ export function MapScreen() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [region, night, tooFar, retry]);
+  }, [region, night, retry]);
 
   // Serveur injoignable : on réessaie de temps en temps, même si la carte ne bouge pas.
   useEffect(() => {
@@ -126,7 +123,7 @@ export function MapScreen() {
     return () => clearTimeout(timer);
   }, [serverDown, retry]);
 
-  const cells = useMemo(() => (tooFar ? [] : vigilance?.cells ?? []), [tooFar, vigilance]);
+  const cells = useMemo(() => vigilance?.cells ?? [], [vigilance]);
 
   // La caméra suit l'utilisateur tant qu'il n'a pas déplacé la carte à la main.
   useEffect(() => {
@@ -144,10 +141,12 @@ export function MapScreen() {
     centeredOnce.current = true;
   }, [position, follow]);
 
-  /** Cellule de vigilance où se trouve l'utilisateur. */
+  const isDetail = vigilance?.resolution === DETAIL_RESOLUTION;
+
+  /** Cellule de vigilance où se trouve l'utilisateur : seulement en vue détaillée, pas la moyenne d'un secteur. */
   const currentCell = useMemo(
-    () => (position ? vigilance?.cells.find((c) => pointInPolygon(position, c.polygon)) : undefined),
-    [position, vigilance],
+    () => (position && isDetail ? vigilance?.cells.find((c) => pointInPolygon(position, c.polygon)) : undefined),
+    [position, vigilance, isDetail],
   );
 
   const onLocatePress = () => {
@@ -231,11 +230,12 @@ export function MapScreen() {
   // Alerte façon notification quand le niveau de vigilance change sous nos pieds.
   const lastLevel = useRef<number | null>(null);
   useEffect(() => {
-    if (!currentCell) return;
+    if (!currentCell || currentCell.level === null) return;
     const prev = lastLevel.current;
     lastLevel.current = currentCell.level;
     if (prev === null || prev === currentCell.level) return;
-    const place = currentCell.quartier ? ` (${currentCell.quartier})` : "";
+    const name = currentCell.quartier ?? currentCell.area;
+    const place = name ? ` (${name})` : "";
     if (currentCell.level >= 2 && currentCell.level > prev) {
       setToast({ id: Date.now(), text: `Tu entres dans une zone de ${currentCell.label.toLowerCase()}${place}.` });
       if (currentCell.level >= 3) Vibration.vibrate(400);
@@ -265,7 +265,7 @@ export function MapScreen() {
   });
   // En navigation, le bandeau dit déjà que le serveur est injoignable.
   const shownError = navigating && serverDown ? null : error;
-  const levelColor = vigilanceSolid[currentCell?.level ?? 0];
+  const levelColor = currentCell?.level === null ? noDataSolid : vigilanceSolid[currentCell?.level ?? 0];
 
   // Arrivée : à moins de 25 m de la fin du trajet (et pas seulement à sa hauteur, dans une rue parallèle).
   const routeEnd = activeRoute?.positions[activeRoute.positions.length - 1];
@@ -303,7 +303,7 @@ export function MapScreen() {
               <Polygon
                 key={c.h3}
                 coordinates={c.polygon.map(toCoord)}
-                fillColor={vigilanceFill[c.level]}
+                fillColor={c.level === null ? noDataFill : vigilanceFill[c.level]}
                 strokeColor={selected?.h3 === c.h3 ? colors.text : "rgba(255,255,255,0.35)"}
                 strokeWidth={selected?.h3 === c.h3 ? 2 : 1}
                 tappable
@@ -405,19 +405,22 @@ export function MapScreen() {
                     label={`Ici : ${currentCell.label.replace("Vigilance ", "").toLowerCase()}`}
                   />
                 ) : null}
-                {showVigilance && !tooFar && (
+                {showVigilance && (
                   <>
                     <LegendRow color={vigilanceSolid[0]} label="Vigilance habituelle" />
                     <LegendRow color={vigilanceSolid[1]} label="Vigilance légère" />
                     <LegendRow color={vigilanceSolid[2]} label="Vigilance modérée" />
                     <LegendRow color={vigilanceSolid[3]} label="Vigilance élevée" />
                     <LegendRow color={vigilanceSolid[4]} label="Vigilance très élevée" />
+                    {cells.some((c) => c.level === null) && <LegendRow color={noDataSolid} label="Pas de données" />}
                   </>
                 )}
                 {activeRoute && <LegendRow color={ROUTE_COLORS[activeRoute.profile]} label={activeRoute.label} />}
-                {tooFar && showVigilance && <Text style={styles.legendHint}>Zoome pour voir les zones</Text>}
-                {showVigilance && !tooFar && !loading && !error && vigilance && cells.length === 0 && (
-                  <Text style={styles.legendHint}>Pas encore de zones ici : Sheapherd couvre Marseille pour l'instant</Text>
+                {showVigilance && cells.length > 0 && !isDetail && (
+                  <Text style={styles.legendHint}>Moyenne par secteur : zoome pour le détail</Text>
+                )}
+                {showVigilance && !loading && !error && vigilance && cells.length === 0 && (
+                  <Text style={styles.legendHint}>Pas de zones ici : Sheapherd couvre la France</Text>
                 )}
                 {(loading || routing) && <ActivityIndicator size="small" color={colors.primary} />}
               </View>
@@ -512,7 +515,7 @@ function CellDetails({
     <View style={styles.details}>
       <View style={styles.row}>
         <View style={styles.legendItem}>
-          <View style={[styles.legendSwatch, { backgroundColor: vigilanceSolid[cell.level] }]} />
+          <View style={[styles.legendSwatch, { backgroundColor: cell.level === null ? noDataSolid : vigilanceSolid[cell.level] }]} />
           <Text style={styles.detailsTitle}>{cell.label}</Text>
         </View>
         <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={10}>
