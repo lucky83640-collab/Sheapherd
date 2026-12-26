@@ -1,4 +1,5 @@
 import { distanceMeters } from "./geo.js";
+import { buildSteps, type GuidancePart, type RouteStep } from "./guidance.js";
 import type { LatLng } from "./types.js";
 
 /**
@@ -134,38 +135,98 @@ class MinHeap {
   }
 }
 
-/** Sommet le plus proche d'un point (recherche linéaire ; voir NodeIndex pour un index spatial). */
-export function nearestNode(g: NavGraph, p: LatLng): { node: number; distance: number } {
-  let best = -1;
-  let bestD = Infinity;
-  for (let n = 0; n < g.nodeLat.length; n++) {
-    const d = distanceMeters(p, { lat: g.nodeLat[n], lng: g.nodeLng[n] });
-    if (d < bestD) [best, bestD] = [n, d];
-  }
-  return { node: best, distance: bestD };
+/** Point d'une rue le plus proche d'une position. */
+export interface EdgeSnap {
+  edge: number;
+  /** Position le long du tronçon, de 0 (edgeFrom) à 1 (edgeTo). */
+  t: number;
+  point: LatLng;
+  /** Distance entre la position et la rue, en mètres. */
+  distance: number;
 }
 
-/** A* : renvoie la liste des tronçons du chemin, ou null. L'heuristique (distance à vol d'oiseau) reste admissible car le coût ≥ la longueur. */
-export function shortestPath(g: NavGraph, start: number, end: number, alpha: number, night: boolean): number[] | null {
+/** Projette un point sur un tronçon. */
+export function snapToEdge(g: NavGraph, edge: number, p: LatLng): EdgeSnap {
+  const geom = g.edgeGeometry[edge];
+  const cos = Math.cos((p.lat * Math.PI) / 180);
+  let best: EdgeSnap = { edge, t: 0, point: geom[0], distance: distanceMeters(p, geom[0]) };
+  let bestAlong = 0;
+  let along = 0;
+  for (let i = 1; i < geom.length; i++) {
+    const a = geom[i - 1];
+    const b = geom[i];
+    const segment = distanceMeters(a, b);
+    const dx = (b.lng - a.lng) * cos;
+    const dy = b.lat - a.lat;
+    const d2 = dx * dx + dy * dy;
+    const u = d2 > 0 ? Math.min(1, Math.max(0, ((p.lng - a.lng) * cos * dx + (p.lat - a.lat) * dy) / d2)) : 0;
+    const point = { lat: a.lat + dy * u, lng: a.lng + (b.lng - a.lng) * u };
+    const distance = distanceMeters(p, point);
+    if (distance < best.distance) {
+      best = { edge, t: 0, point, distance };
+      bestAlong = along + segment * u;
+    }
+    along += segment;
+  }
+  best.t = along > 0 ? bestAlong / along : 0;
+  return best;
+}
+
+/** Rue la plus proche d'un point (recherche linéaire ; le serveur utilise un index spatial). */
+export function nearestEdge(g: NavGraph, p: LatLng): EdgeSnap {
+  let best: EdgeSnap | null = null;
+  for (let e = 0; e < g.edgeFrom.length; e++) {
+    const s = snapToEdge(g, e, p);
+    if (!best || s.distance < best.distance) best = s;
+  }
+  return best!;
+}
+
+/** Portion d'un tronçon parcourue de t0 à t1 (t0 > t1 : dans le sens inverse de sa géométrie). */
+export interface PathPart {
+  edge: number;
+  t0: number;
+  t1: number;
+}
+
+/**
+ * A* entre deux points situés sur des rues (pas forcément à un carrefour), ou null.
+ * L'heuristique (distance à vol d'oiseau) reste admissible car le coût est au moins égal à la longueur.
+ */
+export function shortestPath(g: NavGraph, start: EdgeSnap, end: EdgeSnap, alpha: number, night: boolean): PathPart[] | null {
   const n = g.nodeLat.length;
   const cost = new Float64Array(n).fill(Infinity);
   const prevEdge = new Int32Array(n).fill(-1);
   const closed = new Uint8Array(n);
-  const target = { lat: g.nodeLat[end], lng: g.nodeLng[end] };
-  const h = (v: number) => distanceMeters({ lat: g.nodeLat[v], lng: g.nodeLng[v] }, target);
+  const h = (v: number) => distanceMeters({ lat: g.nodeLat[v], lng: g.nodeLng[v] }, end.point);
+  const edgeCost = (e: number) => g.edgeLength[e] * (1 + alpha * edgeRisk(g, e, night));
   const heap = new MinHeap();
-  cost[start] = 0;
-  heap.push(h(start), start);
+  const seed = (v: number, c: number) => {
+    if (c >= cost[v]) return;
+    cost[v] = c;
+    heap.push(c + h(v), v);
+  };
+  const startCost = edgeCost(start.edge);
+  seed(g.edgeFrom[start.edge], startCost * start.t);
+  seed(g.edgeTo[start.edge], startCost * (1 - start.t));
+
+  // Meilleure arrivée connue : par un bout du tronçon d'arrivée (sommet), ou directement si c'est la même rue (-1).
+  const endCost = edgeCost(end.edge);
+  let best = start.edge === end.edge ? endCost * Math.abs(end.t - start.t) : Infinity;
+  let bestNode = -1;
   while (heap.size > 0) {
-    const [, v] = heap.pop();
+    const [key, v] = heap.pop();
+    if (key >= best) break;
     if (closed[v]) continue;
-    if (v === end) break;
     closed[v] = 1;
+    for (const [node, t] of [[g.edgeFrom[end.edge], end.t], [g.edgeTo[end.edge], 1 - end.t]]) {
+      if (v === node && cost[v] + endCost * t < best) [best, bestNode] = [cost[v] + endCost * t, v];
+    }
     for (let i = g.adjOffset[v]; i < g.adjOffset[v + 1]; i++) {
       const e = g.adjEdge[i];
       const w = g.edgeFrom[e] === v ? g.edgeTo[e] : g.edgeFrom[e];
       if (closed[w]) continue;
-      const c = cost[v] + g.edgeLength[e] * (1 + alpha * edgeRisk(g, e, night));
+      const c = cost[v] + edgeCost(e);
       if (c < cost[w]) {
         cost[w] = c;
         prevEdge[w] = e;
@@ -173,14 +234,42 @@ export function shortestPath(g: NavGraph, start: number, end: number, alpha: num
       }
     }
   }
-  if (start !== end && prevEdge[end] === -1) return null;
-  const path: number[] = [];
-  for (let v = end; v !== start; ) {
+  if (best === Infinity) return null;
+  if (bestNode === -1) return [{ edge: start.edge, t0: start.t, t1: end.t }];
+
+  const parts: PathPart[] = [{ edge: end.edge, t0: g.edgeFrom[end.edge] === bestNode ? 0 : 1, t1: end.t }];
+  let v = bestNode;
+  while (prevEdge[v] !== -1) {
     const e = prevEdge[v];
-    path.push(e);
-    v = g.edgeFrom[e] === v ? g.edgeTo[e] : g.edgeFrom[e];
+    const forward = g.edgeTo[e] === v;
+    parts.push({ edge: e, t0: forward ? 0 : 1, t1: forward ? 1 : 0 });
+    v = forward ? g.edgeFrom[e] : g.edgeTo[e];
   }
-  return path.reverse();
+  parts.push({ edge: start.edge, t0: start.t, t1: g.edgeTo[start.edge] === v ? 1 : 0 });
+  // Départ ou arrivée pile à un carrefour : morceau de longueur nulle.
+  const real = parts.reverse().filter((p) => g.edgeLength[p.edge] * Math.abs(p.t1 - p.t0) > 0.5);
+  return real.length > 0 ? real : [{ edge: start.edge, t0: start.t, t1: start.t }];
+}
+
+/** Géométrie d'une portion de tronçon, dans le sens de la marche. */
+function partGeometry(g: NavGraph, { edge, t0, t1 }: PathPart): LatLng[] {
+  const geom = g.edgeGeometry[edge];
+  const cumulative = [0];
+  for (let i = 1; i < geom.length; i++) cumulative.push(cumulative[i - 1] + distanceMeters(geom[i - 1], geom[i]));
+  const total = cumulative[geom.length - 1];
+  const at = (t: number): LatLng => {
+    if (t <= 0) return geom[0];
+    if (t >= 1) return geom[geom.length - 1];
+    let i = 1;
+    while (i < geom.length - 1 && cumulative[i] < t * total) i++;
+    const u = (t * total - cumulative[i - 1]) / (cumulative[i] - cumulative[i - 1] || 1);
+    const [a, b] = [geom[i - 1], geom[i]];
+    return { lat: a.lat + (b.lat - a.lat) * u, lng: a.lng + (b.lng - a.lng) * u };
+  };
+  const [lo, hi] = t0 <= t1 ? [t0, t1] : [t1, t0];
+  const inside = geom.filter((_, i) => cumulative[i] > lo * total && cumulative[i] < hi * total);
+  const points = [at(lo), ...inside, at(hi)];
+  return t0 <= t1 ? points : points.reverse();
 }
 
 export interface PlannedRoute {
@@ -204,26 +293,35 @@ export interface PlannedRoute {
   worst: { name: string | null; lengthMeters: number; reasons: string[]; positions: LatLng[] } | null;
   /** Raisons concrètes du tracé, à afficher. */
   reasons: string[];
-  edges: number[];
+  /** Indications de rue, du départ à l'arrivée. */
+  steps: RouteStep[];
+  parts: PathPart[];
 }
 
 /** Calcule les trois itinéraires ; les doublons (même tracé) sont fusionnés. */
-export function planRoutes(g: NavGraph, from: LatLng, to: LatLng, night: boolean, snap = nearestNode): PlannedRoute[] {
-  const a = snap(g, from).node;
-  const b = snap(g, to).node;
+export function planRoutes(
+  g: NavGraph,
+  from: LatLng,
+  to: LatLng,
+  night: boolean,
+  snap: (g: NavGraph, p: LatLng) => EdgeSnap = nearestEdge,
+): PlannedRoute[] {
+  const a = snap(g, from);
+  const b = snap(g, to);
+  const keyOf = (parts: PathPart[]) => parts.map((p) => `${p.edge}:${p.t1 >= p.t0 ? 1 : 0}`).join(",");
   const routes: PlannedRoute[] = [];
   for (const profile of ["rapide", "equilibre", "recommande"] as RouteProfile[]) {
     const path = shortestPath(g, a, b, PROFILE_ALPHA[profile], night);
     if (!path) return [];
-    const key = path.join(",");
-    const same = routes.find((r) => r.edges.join(",") === key);
+    const key = keyOf(path);
+    const same = routes.find((r) => keyOf(r.parts) === key);
     if (same) {
       // Même tracé : on le signale dans l'étiquette, par ex. « Le plus rapide · recommandé ».
       same.profiles.push(profile);
       if (profile === "recommande") same.label = `${PROFILE_LABELS[same.profile]} · recommandé`;
       continue;
     }
-    routes.push(describe(g, path, a, profile, night));
+    routes.push(describe(g, path, profile, night));
   }
   const fastest = routes[0];
   for (const r of routes.slice(1)) {
@@ -234,29 +332,38 @@ export function planRoutes(g: NavGraph, from: LatLng, to: LatLng, night: boolean
   return routes;
 }
 
-function describe(g: NavGraph, path: number[], start: number, profile: RouteProfile, night: boolean): PlannedRoute {
-  const positions: LatLng[] = [{ lat: g.nodeLat[start], lng: g.nodeLng[start] }];
+function describe(g: NavGraph, path: PathPart[], profile: RouteProfile, night: boolean): PlannedRoute {
+  const positions: LatLng[] = [];
+  const guidance: GuidancePart[] = [];
   let length = 0;
   let lit = 0;
   let main = 0;
   const cameraIds = new Set<number>();
   let scoreSum = 0;
-  let worstE = -1;
+  let worstPart: { part: PathPart; geometry: LatLng[]; length: number } | null = null;
   let worstRisk = -1;
-  let v = start;
-  for (const e of path) {
-    const forward = g.edgeFrom[e] === v;
-    const geom = forward ? g.edgeGeometry[e] : [...g.edgeGeometry[e]].reverse();
-    positions.push(...geom.slice(1));
-    v = forward ? g.edgeTo[e] : g.edgeFrom[e];
-    const len = g.edgeLength[e];
+  for (const part of path) {
+    const e = part.edge;
+    const geometry = partGeometry(g, part);
+    positions.push(...(positions.length > 0 ? geometry.slice(1) : geometry));
+    // Carrefour au début du morceau : au moins 3 tronçons s'y rejoignent.
+    const node = part.t0 <= 0 ? g.edgeFrom[e] : part.t0 >= 1 ? g.edgeTo[e] : -1;
+    guidance.push({
+      name: g.edgeName[e] >= 0 ? g.names[g.edgeName[e]] : null,
+      geometry,
+      choiceAtStart: node >= 0 && g.adjOffset[node + 1] - g.adjOffset[node] > 2,
+    });
+    const len = g.edgeLength[e] * Math.abs(part.t1 - part.t0);
     length += len;
     if (g.edgeLit[e]) lit += len;
     if (g.edgeMainStreet[e]) main += len;
     for (const id of g.edgeCameraIds?.[e] ?? []) cameraIds.add(id);
     const risk = edgeRisk(g, e, night);
     scoreSum += len * Math.max(0, 100 - 45 * risk);
-    if (len >= 20 && risk > worstRisk) [worstE, worstRisk] = [e, risk];
+    if (len >= 20 && risk > worstRisk) {
+      worstPart = { part, geometry, length: len };
+      worstRisk = risk;
+    }
   }
   const cameras = cameraIds.size;
   const share = (x: number) => (length > 0 ? Math.round((x / length) * 100) / 100 : 0);
@@ -266,7 +373,8 @@ function describe(g: NavGraph, path: number[], start: number, profile: RouteProf
   if (cameras > 0) reasons.push(`${cameras} caméra${cameras > 1 ? "s" : ""} connue${cameras > 1 ? "s" : ""} sur le trajet`);
 
   let worst: PlannedRoute["worst"] = null;
-  if (worstE >= 0 && worstRisk >= 0.5) {
+  if (worstPart && worstRisk >= 0.5) {
+    const worstE = worstPart.part.edge;
     const why: string[] = [];
     if (night && !g.edgeLit[worstE]) why.push("peu éclairé");
     if (g.edgeFootfall[worstE] < 0.35) why.push("peu fréquenté");
@@ -274,9 +382,9 @@ function describe(g: NavGraph, path: number[], start: number, profile: RouteProf
     if (vig >= 3) why.push("vigilance élevée");
     worst = {
       name: g.edgeName[worstE] >= 0 ? g.names[g.edgeName[worstE]] : null,
-      lengthMeters: Math.round(g.edgeLength[worstE]),
+      lengthMeters: Math.round(worstPart.length),
       reasons: why,
-      positions: g.edgeGeometry[worstE],
+      positions: worstPart.geometry,
     };
   }
   return {
@@ -292,6 +400,7 @@ function describe(g: NavGraph, path: number[], start: number, profile: RouteProf
     safetyScore: length > 0 ? Math.round(scoreSum / length) : 100,
     worst,
     reasons,
-    edges: path,
+    steps: buildSteps(guidance),
+    parts: path,
   };
 }

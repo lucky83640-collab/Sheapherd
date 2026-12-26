@@ -1,24 +1,27 @@
 import { randomUUID } from "node:crypto";
-import { DEFAULT_REWARD_CONTEXT, scoreZone, type Alert, type RewardContext, type Incident, type RewardClaim, type StreetGraph, type Zone } from "@sheapherd/core";
+import { DEFAULT_REWARD_CONTEXT, type Alert, type RewardContext, type Incident, type RewardClaim } from "@sheapherd/core";
 import { StreetNetwork } from "./navigation/streets.js";
 import { VigilanceGrid } from "./vigilance/grid.js";
-import { demoGraph, demoIncidents, demoZones } from "./seed.js";
 
 /**
  * Stockage en mémoire pour démarrer. À remplacer par PostgreSQL + PostGIS
  * (voir docs/ARCHITECTURE.md).
  */
 export class Store {
-  incidents: Incident[] = [...demoIncidents];
+  /** Signalements reçus. Vide au démarrage : aucune donnée fictive ne doit influencer les zones ni les trajets. */
+  incidents: Incident[];
   alerts: Alert[] = [];
   claims: RewardClaim[] = [];
-  graph: StreetGraph = demoGraph;
-  private zoneShapes = demoZones;
   vigilance = new VigilanceGrid();
   /** Réseau de rues OpenStreetMap (null si data/marseille-rues.json.gz est absent). */
-  streets = StreetNetwork.load(this.vigilance, this.incidents);
+  streets: StreetNetwork | null;
   /** Abonnements Protection actifs : valeur de démonstration en attendant la facturation. */
   activeSubscribers = 1_000;
+
+  constructor(incidents: Incident[] = []) {
+    this.incidents = [...incidents];
+    this.streets = StreetNetwork.load(this.vigilance, this.incidents);
+  }
 
   /** Contexte de calcul d'une récompense pour un Gardien, sur le mois en cours. */
   rewardContext(guardianId: string, now = new Date()): RewardContext {
@@ -32,10 +35,6 @@ export class Store {
         .reduce((sum, c) => sum + (c.amountCents ?? 0), 0),
       guardianPastRewards: awarded.filter((c) => c.guardianId === guardianId).length,
     };
-  }
-
-  zones(now = new Date()): Zone[] {
-    return this.zoneShapes.map((z) => scoreZone(z, this.incidents, now));
   }
 
   addIncident(data: Omit<Incident, "id" | "reportedAt" | "verified">): Incident {

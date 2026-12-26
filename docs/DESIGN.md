@@ -11,7 +11,9 @@ Sheapherd reprend le style de **Kamto**, l'autre app d'Antoine : un look iOS nat
   Zones calmes en vert léger ; « très élevée » en rouge sombre pour la distinguer de « élevée ».
   Hors de Marseille, elle dit que la ville n'est pas encore couverte.
 - **Trajets** : liste (durée, distance, % grandes rues, % éclairé la nuit), puis **Démarrer**.
-- **Navigation** : bandeau en haut avec la distance, « X min restantes » et le bouton rouge **Arrêter** ;
+- **Navigation** : bandeau en haut avec une flèche dans un carré bleu, « Dans 80 m », la rue à prendre, puis
+  « 1,2 km · 15 min restantes » et le bouton rouge **Arrêter**. Carré orange si l'on quitte le trajet ou si le
+  serveur est injoignable. Les alertes s'affichent sous le bandeau, sans le cacher ;
   la carte suit la direction (cône bleu).
 - **Alerte** façon notification iOS, avec l'icône de l'app, quand on entre dans une zone de vigilance modérée ou plus
   (vibration à partir de « élevée »), et quand on en sort.
@@ -25,5 +27,5 @@ Sheapherd reprend le style de **Kamto**, l'autre app d'Antoine : un look iOS nat
   dans les contrôles de la carte pour l'activer.
 
 Code : `apps/mobile/src/theme.ts`, `components/Glass.tsx`, `components/MapControl.tsx`,
-`components/SearchBar.tsx`, `components/RoutePanel.tsx`, `components/ZoneToast.tsx`,
+`components/SearchBar.tsx`, `components/RoutePanel.tsx`, `components/NavBanner.tsx`, `components/ZoneToast.tsx`,
 `components/SosSheet.tsx`, `components/ReportForm.tsx`.

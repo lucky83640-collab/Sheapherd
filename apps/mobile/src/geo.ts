@@ -23,19 +23,3 @@ export function distanceMeters(a: LatLng, b: LatLng): number {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 }
-
-/** Distance restante le long d'un tracé, depuis le point du tracé le plus proche de `from`. */
-export function remainingDistance(path: LatLng[], from: LatLng | null): number {
-  if (path.length < 2) return 0;
-  let start = 0;
-  if (from) {
-    let best = Infinity;
-    path.forEach((p, i) => {
-      const d = distanceMeters(p, from);
-      if (d < best) [best, start] = [d, i];
-    });
-  }
-  let total = from && start < path.length ? distanceMeters(from, path[start]) : 0;
-  for (let i = start + 1; i < path.length; i++) total += distanceMeters(path[i - 1], path[i]);
-  return total;
-}

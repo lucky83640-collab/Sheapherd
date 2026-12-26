@@ -2,7 +2,7 @@ import cors from "cors";
 import express, { type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { DANGER_LABELS, SUBSCRIPTION_PLANS, evaluateClaim, planRoutes, safestRoute, zoneAt } from "@sheapherd/core";
+import { SUBSCRIPTION_PLANS, evaluateClaim, planRoutes } from "@sheapherd/core";
 import { Store } from "./store.js";
 
 const latLng = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
@@ -53,18 +53,6 @@ export function createApp(store = new Store()) {
 
   app.get("/health", (_req, res) => res.json({ ok: true }));
 
-  // Zones et niveau de danger
-  app.get("/zones", (_req, res) => {
-    res.json(store.zones().map((z) => ({ ...z, label: DANGER_LABELS[z.dangerLevel] })));
-  });
-
-  app.get("/zones/at", (req, res) => {
-    const parsed = latLng.safeParse({ lat: Number(req.query.lat), lng: Number(req.query.lng) });
-    if (!parsed.success) return res.status(400).json({ error: "lat et lng requis" });
-    const zone = zoneAt(parsed.data, store.zones());
-    res.json(zone ? { ...zone, label: DANGER_LABELS[zone.dangerLevel] } : { dangerLevel: 0, label: DANGER_LABELS[0] });
-  });
-
   // Niveaux de vigilance sur la grille H3 (cellules dans le rectangle visible)
   app.get("/vigilance", (req, res) => {
     const bbox = bboxInput.safeParse(req.query);
@@ -89,18 +77,6 @@ export function createApp(store = new Store()) {
     res.status(201).json(store.addIncident(parsed.data));
   });
 
-  // Itinéraire sûr
-  app.get("/route", (req, res) => {
-    const { from, to, night } = req.query;
-    if (typeof from !== "string" || typeof to !== "string") {
-      return res.status(400).json({ error: "from et to requis (identifiants de nœuds)" });
-    }
-    const route = safestRoute(store.graph, from, to, { night: night === "true" });
-    if (!route) return res.status(404).json({ error: "Aucun itinéraire trouvé" });
-    const positions = route.nodeIds.map((id) => store.graph.nodes.find((n) => n.id === id)!.position);
-    res.json({ ...route, positions });
-  });
-
   // Itinéraires piétons sur le vrai réseau de rues (OpenStreetMap) : rapide, équilibré, recommandé
   app.get("/itineraires", (req, res) => {
     const streets = store.streets;
@@ -108,21 +84,19 @@ export function createApp(store = new Store()) {
     const from = latLngParam.safeParse(req.query.from);
     const to = latLngParam.safeParse(req.query.to);
     if (!from.success || !to.success) return res.status(400).json({ error: "from et to requis au format lat,lng" });
-    const a = streets.nearest(from.data);
-    const b = streets.nearest(to.data);
-    if (a.distance > MAX_SNAP_METERS) return res.status(422).json({ error: "Départ trop loin d'une rue de Marseille" });
-    if (b.distance > MAX_SNAP_METERS) return res.status(422).json({ error: "Arrivée trop loin d'une rue de Marseille" });
+    const a = streets.nearestEdge(from.data);
+    const b = streets.nearestEdge(to.data);
+    if (!a || a.distance > MAX_SNAP_METERS) return res.status(422).json({ error: "Départ trop loin d'une rue de Marseille" });
+    if (!b || b.distance > MAX_SNAP_METERS) return res.status(422).json({ error: "Arrivée trop loin d'une rue de Marseille" });
     const night = req.query.night === "true";
-    const routes = planRoutes(streets.graph, from.data, to.data, night, (_g, p) => streets.nearest(p));
+    const routes = planRoutes(streets.graph, from.data, to.data, night, (_g, p) => (p === from.data ? a : b));
     if (routes.length === 0) return res.status(404).json({ error: "Aucun itinéraire trouvé" });
     res.json({
       night,
       attribution: streets.attribution,
-      routes: routes.map(({ edges: _edges, ...r }) => r),
+      routes: routes.map(({ parts: _parts, ...r }) => r),
     });
   });
-
-  app.get("/graph", (_req, res) => res.json(store.graph));
 
   // Abonnements
   app.get("/plans", (_req, res) => res.json(SUBSCRIPTION_PLANS));

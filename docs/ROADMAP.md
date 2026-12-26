@@ -9,9 +9,11 @@
 
 ## v0.2 Données réelles
 - [ ] Base PostgreSQL + PostGIS
-- [ ] Import OpenStreetMap (rues, éclairage, caméras) pour une première ville
+- [x] Import OpenStreetMap (rues, éclairage, caméras) pour une première ville
 - [ ] Import des données ouvertes de délinquance
-- [ ] Itinéraire entre deux adresses (géocodage)
+- [x] Itinéraire entre deux adresses (géocodage)
+- [x] Indications de rue et recalcul du trajet quand on s'en écarte
+- [ ] Guidage vocal
 
 ## v0.3 Comptes et SOS réel
 - [ ] Inscription / connexion

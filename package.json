@@ -6,7 +6,8 @@
   "workspaces": ["packages/*", "apps/server"],
   "scripts": {
     "build": "npm run build -w @sheapherd/core && npm run build -w @sheapherd/server",
-    "test": "npm run build -w @sheapherd/core && npm test -w @sheapherd/core && npm test -w @sheapherd/server",
+    "test": "npm run build -w @sheapherd/core && npm test -w @sheapherd/core && npm test -w @sheapherd/server && npm run test:mobile",
+    "test:mobile": "vitest run --root apps/mobile",
     "dev:server": "npm run build -w @sheapherd/core && npm run dev -w @sheapherd/server",
     "typecheck": "npm run build -w @sheapherd/core && npm run typecheck -w @sheapherd/server"
   },

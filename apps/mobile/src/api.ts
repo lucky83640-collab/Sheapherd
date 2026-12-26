@@ -21,23 +21,6 @@ export interface LatLng {
   lng: number;
 }
 
-export interface Zone {
-  id: string;
-  name: string;
-  polygon: LatLng[];
-  dangerLevel: 0 | 1 | 2 | 3 | 4;
-  score: number;
-  incidentCount: number;
-  label: string;
-}
-
-export interface Route {
-  segmentIds: string[];
-  lengthMeters: number;
-  safetyScore: number;
-  positions: LatLng[];
-}
-
 export interface VigilanceCell {
   h3: string;
   polygon: LatLng[];
@@ -66,6 +49,27 @@ export interface VigilanceResponse {
 
 export type RouteProfile = "rapide" | "equilibre" | "recommande";
 
+export type StepType =
+  | "depart"
+  | "tout_droit"
+  | "legerement_droite"
+  | "droite"
+  | "franchement_droite"
+  | "demi_tour"
+  | "franchement_gauche"
+  | "gauche"
+  | "legerement_gauche"
+  | "arrivee";
+
+/** Indication de rue, calculée par le serveur (packages/core/src/guidance.ts). */
+export interface RouteStep {
+  type: StepType;
+  name: string | null;
+  instruction: string;
+  atMeters: number;
+  position: LatLng;
+}
+
 export interface PlannedRoute {
   profile: RouteProfile;
   profiles: RouteProfile[];
@@ -79,6 +83,8 @@ export interface PlannedRoute {
   safetyScore: number;
   worst: { name: string | null; lengthMeters: number; reasons: string[]; positions: LatLng[] } | null;
   reasons: string[];
+  /** Absent si le serveur est plus ancien que l'app. */
+  steps?: RouteStep[];
 }
 
 export interface ItinerariesResponse {
@@ -101,26 +107,50 @@ export interface Plan {
   features: string[];
 }
 
+/** Pas de réseau, serveur éteint, trop lent ou en panne : un nouvel essai peut réussir. */
+export class ServerUnreachableError extends Error {
+  constructor() {
+    super("Serveur injoignable. Vérifie ta connexion.");
+    this.name = "ServerUnreachableError";
+  }
+}
+
+/** Sans limite, iOS attend une minute avant de signaler un serveur muet. */
+const TIMEOUT_MS = 10_000;
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
+  try {
+    return await request<T>(path, { ...init, signal: abort.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function request<T>(path: string, init: RequestInit): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+    headers: { "Content-Type": "application/json", ...(init.headers ?? {}) },
+  }).catch(() => {
+    throw new ServerUnreachableError();
   });
+  if (res.status >= 500) throw new ServerUnreachableError();
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
     throw new Error(typeof body?.error === "string" ? body.error : `Erreur ${res.status} sur ${path}`);
   }
-  return res.json() as Promise<T>;
+  // Coupure pendant la lecture de la réponse, ou page d'un portail Wi-Fi à la place du serveur.
+  return (res.json() as Promise<T>).catch(() => {
+    throw new ServerUnreachableError();
+  });
 }
 
 export const api = {
-  zones: () => call<Zone[]>("/zones"),
   vigilance: (b: BBox, night: boolean) =>
     call<VigilanceResponse>(
       `/vigilance?south=${b.south}&west=${b.west}&north=${b.north}&east=${b.east}&night=${night}`,
     ),
-  route: (from: string, to: string, night: boolean) =>
-    call<Route>(`/route?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&night=${night}`),
   itineraries: (from: LatLng, to: LatLng, night: boolean) =>
     call<ItinerariesResponse>(
       `/itineraires?from=${from.lat},${from.lng}&to=${to.lat},${to.lng}&night=${night}`,
