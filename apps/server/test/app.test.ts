@@ -53,7 +53,7 @@ describe("Vigilance", () => {
     expect(cell.polygon.length).toBeGreaterThanOrEqual(5);
     expect(cell.label).toMatch(/Vigilance/);
     expect(cell.quartier).toBeTruthy();
-    expect(cell.area).toMatch(/arrondissement/);
+    expect(cell.area).toMatch(/Marseille .* arrondissement/);
   });
 
   it("n'a pas de cellule en mer (contours officiels des quartiers)", async () => {
@@ -86,6 +86,62 @@ describe("Vigilance", () => {
       );
     expect(await labels(false)).not.toContain("Rue bien éclairée la nuit");
     expect(await labels(true)).toContain("Rue bien éclairée la nuit");
+  });
+
+  const around = (lat: number, lng: number, size = 0.02) => ({
+    south: lat - size / 2, north: lat + size / 2, west: lng - size / 2, east: lng + size / 2,
+  });
+  type Cell = { h3: string; level: number | null; value: number | null; label: string; area: string | null };
+  const cellsAt = async (lat: number, lng: number, night = false, size = 0.02) =>
+    (await request(app).get("/vigilance").query({ ...around(lat, lng, size), night })).body.cells as Cell[];
+
+  it.each([
+    ["Paris", 48.8584, 2.347, /Paris .* arrondissement/],
+    ["Lyon", 45.7605, 4.8597, /Lyon .* arrondissement/],
+    ["Toulouse", 43.6045, 1.444, /Toulouse/],
+    ["Aurillac", 44.9275, 2.44, /Aurillac/],
+    ["Ajaccio", 41.927, 8.734, /Ajaccio/],
+    ["Saint-Denis (La Réunion)", -20.879, 55.448, /Saint-Denis/],
+  ])("couvre %s", async (_name, lat, lng, area) => {
+    const cells = await cellsAt(lat, lng);
+    expect(cells.length).toBeGreaterThan(5);
+    expect(cells.some((c) => area.test(c.area ?? "") && c.level !== null)).toBe(true);
+  });
+
+  it("distingue les lieux à l'intérieur d'une même commune", async () => {
+    const levels = new Set((await cellsAt(43.6045, 1.444, false, 0.05)).filter((c) => c.area === "Toulouse").map((c) => c.level));
+    expect(levels.size).toBeGreaterThan(1);
+  });
+
+  it("ne rend jamais la nuit plus sûre que le jour au même endroit", async () => {
+    for (const [lat, lng] of [[43.2859, 5.3838], [48.8584, 2.347], [45.899, 6.129]]) {
+      const day = new Map((await cellsAt(lat, lng, false, 0.05)).map((c) => [c.h3, c.value]));
+      for (const c of await cellsAt(lat, lng, true, 0.05)) {
+        if (c.value !== null) expect(c.value).toBeGreaterThanOrEqual(day.get(c.h3)!);
+      }
+    }
+  });
+
+  it("affiche « Pas de données » quand les chiffres d'une commune ne sont pas publiés", async () => {
+    // Aureille (13006) : moins de 2 indicateurs publiés sur 3.
+    const cells = (await cellsAt(43.708, 4.941)).filter((c) => c.area === "Aureille");
+    expect(cells.length).toBeGreaterThan(0);
+    expect(cells.every((c) => c.level === null && c.label === "Pas de données")).toBe(true);
+  });
+
+  it("n'a pas de zone hors de France", async () => {
+    expect(await cellsAt(46.2044, 6.1432)).toHaveLength(0);
+  });
+
+  it("élargit les secteurs quand la carte est dézoomée, jusqu'au pays entier", async () => {
+    const at = async (size: number) => (await request(app).get("/vigilance").query(around(46.5, 2.5, size))).body;
+    expect((await at(0.03)).resolution).toBe(9);
+    for (const size of [0.2, 0.7, 3, 14]) {
+      const body = await at(size);
+      expect(body.resolution).toBeLessThan(9);
+      expect(body.truncated).toBe(false);
+      expect(body.cells.length).toBeGreaterThan(50);
+    }
   });
 
   it("refuse un rectangle invalide", async () => {
