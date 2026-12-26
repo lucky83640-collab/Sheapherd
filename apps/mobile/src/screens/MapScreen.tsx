@@ -3,18 +3,29 @@ import { Ionicons } from "@expo/vector-icons";
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, Vibration, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import MapView, { Marker, Polygon, Polyline, type LatLng as MapLatLng, type Region } from "react-native-maps";
-import { api, type ItinerariesResponse, type LatLng, type VigilanceCell, type VigilanceResponse } from "../api";
+import {
+  ServerUnreachableError,
+  api,
+  type ItinerariesResponse,
+  type LatLng,
+  type RouteProfile,
+  type VigilanceCell,
+  type VigilanceResponse,
+} from "../api";
 import { Glass } from "../components/Glass";
 import { MapControl } from "../components/MapControl";
 import { SosSheet } from "../components/SosSheet";
+import { NavBanner } from "../components/NavBanner";
 import { ROUTE_COLORS, RoutePanel, formatDistance } from "../components/RoutePanel";
 import { ZoneToast } from "../components/ZoneToast";
 import { SearchBar } from "../components/SearchBar";
 import type { Place } from "../geocoding";
 import { UserLocationMarker } from "../components/UserLocationMarker";
-import { pointInPolygon, remainingDistance } from "../geo";
+import { distanceMeters, pointInPolygon } from "../geo";
 import { useUserLocation } from "../location/useUserLocation";
-import { WALK_M_PER_MIN, colors, radius, shadow, noDataFill, noDataSolid, vigilanceFill, vigilanceSolid } from "../theme";
+import { profileOf } from "../navigation/guidance";
+import { useGuidance } from "../navigation/useGuidance";
+import { colors, radius, shadow, noDataFill, noDataSolid, vigilanceFill, vigilanceSolid } from "../theme";
 
 const toCoord = (p: { lat: number; lng: number }) => ({ latitude: p.lat, longitude: p.lng });
 
@@ -27,6 +38,8 @@ type FollowMode = "off" | "follow" | "compass";
 const FOLLOW_ZOOM = 17;
 /** Finesse H3 du détail (~170 m). Plus la carte est dézoomée, plus le serveur renvoie des secteurs larges. */
 const DETAIL_RESOLUTION = 9;
+/** Marge autour de l'écran (~300 m) : de près, le centre de la zone où l'on marche peut être hors de l'écran. */
+const GRID_MARGIN = { lat: 0.0027, lng: 0.0037 };
 
 export function MapScreen() {
   const mapRef = useRef<MapView>(null);
@@ -35,6 +48,8 @@ export function MapScreen() {
   const [showSos, setShowSos] = useState(false);
   /** Navigation en cours (après « Démarrer »). */
   const [navigating, setNavigating] = useState(false);
+  /** Profil choisi au démarrage, gardé pour tous les recalculs. */
+  const [navProfile, setNavProfile] = useState<RouteProfile>("recommande");
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const [destinationLabel, setDestinationLabel] = useState<string | null>(null);
   const location = useUserLocation();
@@ -51,6 +66,11 @@ export function MapScreen() {
   const [fallbackOrigin, setFallbackOrigin] = useState<LatLng | null>(null);
   const [night, setNight] = useState(new Date().getHours() >= 20 || new Date().getHours() < 7);
   const [error, setError] = useState<string | null>(null);
+  /** Dernier chargement des zones impossible faute de serveur. */
+  const [serverDown, setServerDown] = useState(false);
+  const [retry, setRetry] = useState(0);
+  /** Hauteur du bandeau du haut, pour afficher les alertes juste en dessous pendant la navigation. */
+  const [topHeight, setTopHeight] = useState(0);
   const [loading, setLoading] = useState(false);
   const [follow, setFollow] = useState<FollowMode>("follow");
   const centeredOnce = useRef(false);
@@ -61,10 +81,10 @@ export function MapScreen() {
     const timer = setTimeout(() => {
       setLoading(true);
       const bbox = {
-        south: region.latitude - region.latitudeDelta / 2,
-        north: region.latitude + region.latitudeDelta / 2,
-        west: region.longitude - region.longitudeDelta / 2,
-        east: region.longitude + region.longitudeDelta / 2,
+        south: region.latitude - region.latitudeDelta / 2 - GRID_MARGIN.lat,
+        north: region.latitude + region.latitudeDelta / 2 + GRID_MARGIN.lat,
+        west: region.longitude - region.longitudeDelta / 2 - GRID_MARGIN.lng,
+        east: region.longitude + region.longitudeDelta / 2 + GRID_MARGIN.lng,
       };
       api
         .vigilance(bbox, night)
@@ -72,15 +92,27 @@ export function MapScreen() {
           if (cancelled) return;
           setVigilance(v);
           setError(null);
+          setServerDown(false);
         })
-        .catch((e: Error) => !cancelled && setError(e.message))
+        .catch((e: Error) => {
+          if (cancelled) return;
+          setError(e.message);
+          setServerDown(e instanceof ServerUnreachableError);
+        })
         .finally(() => !cancelled && setLoading(false));
     }, 400);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [region, night]);
+  }, [region, night, retry]);
+
+  // Serveur injoignable : on réessaie de temps en temps, même si la carte ne bouge pas.
+  useEffect(() => {
+    if (!serverDown) return;
+    const timer = setTimeout(() => setRetry((n) => n + 1), 15_000);
+    return () => clearTimeout(timer);
+  }, [serverDown, retry]);
 
   const cells = useMemo(() => vigilance?.cells ?? [], [vigilance]);
 
@@ -137,15 +169,19 @@ export function MapScreen() {
   // Le départ n'est recalculé que si l'on s'est déplacé d'environ 50 m, pas à chaque position GPS.
   const originKey = origin ? `${origin.lat.toFixed(3)},${origin.lng.toFixed(3)}` : null;
 
+  const navigatingRef = useRef(false);
+  navigatingRef.current = navigating;
+
   useEffect(() => {
-    // Pendant la navigation, on garde le tracé choisi au lieu de le recalculer à chaque pas.
+    // Pendant la navigation, on garde le tracé choisi : useGuidance le recalcule seulement en cas d'écart.
     if (!destination || !origin || navigating) return;
     let cancelled = false;
     setRouting(true);
     api
       .itineraries(origin, destination, night)
       .then((r) => {
-        if (cancelled) return;
+        // Une réponse demandée avant « Démarrer » ne doit pas remplacer le trajet que l'on suit.
+        if (cancelled || navigatingRef.current) return;
         setItineraries(r);
         // Sélectionne d'office le tracé recommandé.
         setSelectedRoute(Math.max(0, r.routes.findIndex((x) => x.profiles.includes("recommande"))));
@@ -157,7 +193,7 @@ export function MapScreen() {
         );
       })
       .catch((e: Error) => {
-        if (cancelled) return;
+        if (cancelled || navigatingRef.current) return;
         setItineraries(null);
         setError(e.message);
       })
@@ -176,6 +212,7 @@ export function MapScreen() {
   };
 
   const startNavigation = () => {
+    if (activeRoute) setNavProfile(profileOf(activeRoute));
     setNavigating(true);
     if (location.status === "watching") setFollow("compass");
     else void location.start();
@@ -200,17 +237,42 @@ export function MapScreen() {
   const following = follow !== "off" && location.status === "watching";
   const routes = itineraries?.routes ?? [];
   const activeRoute = routes[selectedRoute];
-  const remaining = navigating && activeRoute ? remainingDistance(activeRoute.positions, position ?? null) : 0;
+  const guidance = useGuidance({
+    route: navigating && activeRoute ? activeRoute : null,
+    position,
+    destination,
+    profile: navProfile,
+    night,
+    onReroute: (response, index) => {
+      const route = response.routes[index];
+      setItineraries(response);
+      setSelectedRoute(index);
+      setServerDown(false);
+      setToast({
+        id: Date.now(),
+        text: `Nouveau trajet : ${formatDistance(route.lengthMeters)}, ${route.durationMinutes} min.`,
+      });
+    },
+  });
+  // En navigation, le bandeau dit déjà que le serveur est injoignable.
+  const shownError = navigating && serverDown ? null : error;
   const levelColor = currentCell?.level === null ? noDataSolid : vigilanceSolid[currentCell?.level ?? 0];
 
-  // Arrivée : à moins de 25 m de la fin du trajet.
+  // Arrivée : à moins de 25 m de la fin du trajet (et pas seulement à sa hauteur, dans une rue parallèle).
+  const routeEnd = activeRoute?.positions[activeRoute.positions.length - 1];
+  const arrived =
+    navigating &&
+    !!position &&
+    !!routeEnd &&
+    distanceMeters(position, routeEnd) < 25 &&
+    (guidance.progress?.remaining ?? Infinity) < 40;
   useEffect(() => {
-    if (navigating && position && activeRoute && remaining < 25) {
+    if (arrived) {
       setToast({ id: Date.now(), text: "Tu es arrivé·e à destination." });
       clearRoute();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [navigating, remaining]);
+  }, [arrived]);
 
   return (
     <View style={styles.root}>
@@ -240,7 +302,8 @@ export function MapScreen() {
               />
             ))}
         {routes.map((r, i) =>
-          i === selectedRoute ? null : (
+          // En navigation, seul le trajet suivi reste à l'écran.
+          i === selectedRoute || navigating ? null : (
             <Polyline
               key={r.profile}
               coordinates={r.positions.map(toCoord)}
@@ -285,21 +348,19 @@ export function MapScreen() {
       </MapView>
 
       {/* En haut : « Où aller ? », ou le bandeau de navigation. */}
-      <View style={[styles.top, { top: insets.top + 8 }]} pointerEvents="box-none">
+      <View
+        style={[styles.top, { top: insets.top + 8 }]}
+        pointerEvents="box-none"
+        onLayout={(e) => setTopHeight(e.nativeEvent.layout.height)}
+      >
         {navigating && activeRoute ? (
-          <Glass rounded={22}>
-            <View style={styles.banner}>
-              <View>
-                <Text style={styles.bannerDist}>{formatDistance(remaining)}</Text>
-                <Text style={styles.bannerEta}>
-                  {Math.max(1, Math.round(remaining / WALK_M_PER_MIN))} min restantes
-                </Text>
-              </View>
-              <Pressable style={styles.stop} onPress={clearRoute} accessibilityRole="button">
-                <Text style={styles.stopText}>Arrêter</Text>
-              </Pressable>
-            </View>
-          </Glass>
+          <NavBanner
+            status={guidance.status}
+            serverDown={serverDown}
+            next={guidance.next}
+            remaining={guidance.progress?.remaining ?? null}
+            onStop={clearRoute}
+          />
         ) : (
           <SearchBar
             dotColor={levelColor}
@@ -318,7 +379,7 @@ export function MapScreen() {
         )}
       </View>
 
-      <ZoneToast message={toast} top={insets.top + 4} />
+      <ZoneToast message={toast} top={navigating ? insets.top + topHeight + 16 : insets.top + 4} />
 
       {/* En bas : légende à gauche, boutons à droite ; au-dessus, la carte des trajets ou d'une zone. */}
       <View style={[styles.bottom, { bottom: insets.bottom + 8 }]} pointerEvents="box-none">
@@ -391,7 +452,7 @@ export function MapScreen() {
           </View>
         </View>
 
-        {(selected || (itineraries && routes.length > 0 && !navigating) || error) && (
+        {(selected || (itineraries && routes.length > 0 && !navigating) || shownError) && (
           <Glass rounded={22} style={styles.card}>
             <View style={styles.cardInner}>
               {selected ? (
@@ -407,7 +468,7 @@ export function MapScreen() {
                   night={night}
                 />
               ) : null}
-              {error && <Text style={styles.error}>{error}</Text>}
+              {shownError && <Text style={styles.error}>{shownError}</Text>}
             </View>
           </Glass>
         )}
@@ -493,7 +554,7 @@ function LocationConsentCard({
       <Text style={styles.consentText}>
         {off
           ? "Active la localisation dans les réglages du téléphone pour voir où tu es."
-          : "Sheapherd utilise ta position uniquement pendant que l'app est ouverte, pour te montrer les zones autour de toi. Elle reste sur ton téléphone : elle n'est ni envoyée ni enregistrée, sauf si tu déclenches un SOS ou un signalement."}
+          : "Sheapherd utilise ta position uniquement pendant que l'app est ouverte, pour te montrer les zones autour de toi. Notre serveur reçoit seulement la zone affichée sur la carte, ton point de départ quand tu demandes un trajet et ta position si tu t'en écartes, pour le recalculer. Il ne les enregistre pas. Un SOS ou un signalement envoie aussi ta position."}
       </Text>
       <Pressable
         style={styles.button}
@@ -511,17 +572,6 @@ function LocationConsentCard({
 const styles = StyleSheet.create({
   root: { flex: 1 },
   top: { position: "absolute", left: 10, right: 10, gap: 8 },
-  banner: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-  },
-  bannerDist: { fontSize: 28, fontWeight: "700", color: colors.text, fontVariant: ["tabular-nums"] },
-  bannerEta: { fontSize: 17, color: colors.text, fontVariant: ["tabular-nums"] },
-  stop: { backgroundColor: colors.danger, borderRadius: radius.button, paddingHorizontal: 16, paddingVertical: 9 },
-  stopText: { color: "#FFFFFF", fontSize: 17, fontWeight: "600" },
   bottom: { position: "absolute", left: 10, right: 10, gap: 10 },
   bottomRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
   sos: {

@@ -86,17 +86,17 @@ export function createApp(store = new Store()) {
     const from = latLngParam.safeParse(req.query.from);
     const to = latLngParam.safeParse(req.query.to);
     if (!from.success || !to.success) return res.status(400).json({ error: "from et to requis au format lat,lng" });
-    const a = streets.nearest(from.data);
-    const b = streets.nearest(to.data);
-    if (a.distance > MAX_SNAP_METERS) return res.status(422).json({ error: "Départ trop loin d'une rue de Marseille" });
-    if (b.distance > MAX_SNAP_METERS) return res.status(422).json({ error: "Arrivée trop loin d'une rue de Marseille" });
+    const a = streets.nearestEdge(from.data);
+    const b = streets.nearestEdge(to.data);
+    if (!a || a.distance > MAX_SNAP_METERS) return res.status(422).json({ error: "Départ trop loin d'une rue de Marseille" });
+    if (!b || b.distance > MAX_SNAP_METERS) return res.status(422).json({ error: "Arrivée trop loin d'une rue de Marseille" });
     const night = req.query.night === "true";
-    const routes = planRoutes(streets.graph, from.data, to.data, night, (_g, p) => streets.nearest(p));
+    const routes = planRoutes(streets.graph, from.data, to.data, night, (_g, p) => (p === from.data ? a : b));
     if (routes.length === 0) return res.status(404).json({ error: "Aucun itinéraire trouvé" });
     res.json({
       night,
       attribution: streets.attribution,
-      routes: routes.map(({ edges: _edges, ...r }) => r),
+      routes: routes.map(({ parts: _parts, ...r }) => r),
     });
   });
 

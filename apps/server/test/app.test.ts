@@ -169,6 +169,9 @@ describe("Itinéraires (rues OpenStreetMap)", () => {
     expect(safest.lengthMeters).toBeLessThan(fastest.lengthMeters * 1.3);
     expect(safest.profiles).toContain("recommande");
     expect(fastest.positions.length).toBeGreaterThan(10);
+    const texts = safest.steps.map((s: { instruction: string }) => s.instruction);
+    expect(texts.some((t: string) => /^Tourne à (droite|gauche) (rue|cours|place|boulevard|avenue) /.test(t))).toBe(true);
+    expect(texts.at(-1)).toBe("Tu arrives à destination");
   });
 
   it("refuse un point en mer", async () => {
