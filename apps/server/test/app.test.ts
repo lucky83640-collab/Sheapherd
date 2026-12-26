@@ -1,21 +1,15 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
+import { Store } from "../src/store.js";
+import { demoIncidents } from "./fixtures/demo.js";
 
 describe("API", () => {
   const app = createApp();
 
-  it("liste les zones avec un niveau de danger", async () => {
-    const res = await request(app).get("/zones");
-    expect(res.status).toBe(200);
-    const noailles = res.body.find((z: { id: string }) => z.id === "z-noailles");
-    expect(noailles.dangerLevel).toBeGreaterThan(0);
-  });
-
-  it("calcule un itinéraire qui évite les rues désertes", async () => {
-    const res = await request(app).get("/route").query({ from: "n1", to: "n4", night: "true" });
-    expect(res.status).toBe(200);
-    expect(res.body.segmentIds).toEqual(["s1", "s2", "s3"]);
+  it("démarre sans aucun signalement fictif", async () => {
+    const res = await request(app).get("/incidents");
+    expect(res.body).toEqual([]);
   });
 
   it("refuse un signalement invalide", async () => {
@@ -69,13 +63,20 @@ describe("Vigilance", () => {
   });
 
   it("prend en compte les signalements de 3 personnes distinctes", async () => {
-    const res = await request(app).get("/vigilance").query(vieuxPort);
+    const withDemo = createApp(new Store(demoIncidents));
+    const res = await request(withDemo).get("/vigilance").query(vieuxPort);
     const max = Math.max(...res.body.cells.map((c: { level: number }) => c.level));
     const withReports = res.body.cells.filter((c: { factors: { label: string }[] }) =>
       c.factors.some((f) => f.label.startsWith("Signalements")),
     );
     expect(withReports.length).toBe(1);
     expect(withReports[0].level).toBe(max);
+
+    // Sans signalement (serveur réel), aucune cellule n'est modifiée.
+    const real = await request(app).get("/vigilance").query(vieuxPort);
+    expect(real.body.cells.flatMap((c: { factors: { label: string }[] }) => c.factors).some(
+      (f: { label: string }) => f.label.startsWith("Signalements"),
+    )).toBe(false);
   });
 
   it("tient compte de l'éclairage public la nuit seulement", async () => {
