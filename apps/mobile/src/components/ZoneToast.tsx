@@ -1,6 +1,5 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef } from "react";
-import { Animated, StyleSheet, Text, View } from "react-native";
+import { Animated, Image, StyleSheet, Text, View } from "react-native";
 import { colors } from "../theme";
 import { Glass } from "./Glass";
 
@@ -20,9 +19,7 @@ export function ZoneToast({ message, top }: { message: { id: number; text: strin
     <Animated.View style={[styles.wrap, { top, transform: [{ translateY: y }] }]} accessibilityLiveRegion="assertive">
       <Glass rounded={22}>
         <View style={styles.row}>
-          <View style={styles.icon}>
-            <Ionicons name="shield-checkmark" size={20} color="#FFFFFF" />
-          </View>
+          <Image source={require("../../assets/logo-tile.png")} style={styles.icon} />
           <View style={styles.flex}>
             <View style={styles.head}>
               <Text style={styles.app}>SHEAPHERD</Text>
@@ -39,14 +36,7 @@ export function ZoneToast({ message, top }: { message: { id: number; text: strin
 const styles = StyleSheet.create({
   wrap: { position: "absolute", left: 10, right: 10, zIndex: 20 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12 },
-  icon: {
-    width: 38,
-    height: 38,
-    borderRadius: 9,
-    backgroundColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  icon: { width: 38, height: 38 },
   flex: { flex: 1 },
   head: { flexDirection: "row", justifyContent: "space-between" },
   app: { fontWeight: "600", fontSize: 13, color: colors.text },

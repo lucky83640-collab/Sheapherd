@@ -42,13 +42,13 @@ export const dangerColors = [
 
 /** Niveaux de vigilance (0 à 4) : remplissage des cellules et pastilles de légende. */
 export const vigilanceFill = [
-  "rgba(0, 0, 0, 0)",
+  "rgba(52, 199, 89, 0.12)",
   "rgba(255, 204, 0, 0.20)",
   "rgba(255, 149, 0, 0.27)",
   "rgba(255, 94, 58, 0.33)",
-  "rgba(229, 57, 53, 0.40)",
+  "rgba(190, 20, 30, 0.42)",
 ];
-export const vigilanceSolid = ["#34C759", "#FFCC00", "#FF9500", "#FF5E3A", "#E53935"];
+export const vigilanceSolid = ["#34C759", "#FFCC00", "#FF9500", "#FF5E3A", "#C4161C"];
 
 /** Vitesse de marche (4,8 km/h), la même que le serveur. */
 export const WALK_M_PER_MIN = 80;
