@@ -1,8 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ActivityIndicator, Pressable, StyleSheet } from "react-native";
-import { colors, outline, radius } from "../theme";
+import { colors, radius } from "../theme";
 
-/** Bouton carré arrondi des contrôles de carte (bois pour l'action principale, acier pour les autres). */
+/** Bouton carré arrondi des contrôles de carte (bleu plein pour l'action principale). */
 export function MapControl({
   icon,
   label,
@@ -27,9 +27,9 @@ export function MapControl({
       accessibilityState={selected === undefined ? undefined : { selected }}
     >
       {busy ? (
-        <ActivityIndicator color={primary ? colors.onPrimary : colors.ink} />
+        <ActivityIndicator color={primary ? "#FFFFFF" : colors.primary} />
       ) : (
-        <Ionicons name={icon} size={22} color={primary ? colors.onPrimary : colors.ink} />
+        <Ionicons name={icon} size={22} color={primary ? "#FFFFFF" : colors.primary} />
       )}
     </Pressable>
   );
@@ -40,8 +40,7 @@ const styles = StyleSheet.create({
     width: 50,
     height: 44,
     borderRadius: radius.control,
-    backgroundColor: colors.steel,
-    ...outline,
+    backgroundColor: colors.control,
     alignItems: "center",
     justifyContent: "center",
   },

@@ -75,7 +75,6 @@ export function WidgetSheet({ visible, onClose }: { visible: boolean; onClose: (
               value={enabled}
               onValueChange={(v) => void toggle(v)}
               disabled={busy}
-              trackColor={{ true: colors.primary }}
               accessibilityLabel="Mettre à jour quand l'app est fermée"
             />
           </View>
@@ -108,7 +107,7 @@ export function WidgetSheet({ visible, onClose }: { visible: boolean; onClose: (
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
+  root: { flex: 1, backgroundColor: colors.surfaceMuted },
   content: { padding: 20, gap: 16 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   title: { fontSize: 22, fontWeight: "700", color: colors.text },
@@ -120,5 +119,5 @@ const styles = StyleSheet.create({
   text: { fontSize: 15, lineHeight: 21, color: colors.text },
   note: { fontSize: 13, lineHeight: 18, color: colors.muted },
   button: { backgroundColor: colors.primary, borderRadius: radius.button, padding: 13, alignItems: "center" },
-  buttonText: { color: colors.onPrimary, fontWeight: "600", fontSize: 16 },
+  buttonText: { color: "#FFFFFF", fontWeight: "600", fontSize: 16 },
 });

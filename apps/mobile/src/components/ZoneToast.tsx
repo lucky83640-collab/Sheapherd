@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Animated, Image, StyleSheet, Text, View } from "react-native";
-import { colors, outline } from "../theme";
+import { colors } from "../theme";
 import { Glass } from "./Glass";
 
 /** Bandeau façon notification iOS, affiché quand on change de niveau de vigilance. */
@@ -19,9 +19,7 @@ export function ZoneToast({ message, top }: { message: { id: number; text: strin
     <Animated.View style={[styles.wrap, { top, transform: [{ translateY: y }] }]} accessibilityLiveRegion="assertive">
       <Glass rounded={22}>
         <View style={styles.row}>
-          <View style={styles.icon}>
-            <Image source={require("../../assets/logo-mark.png")} style={styles.logo} resizeMode="contain" />
-          </View>
+          <Image source={require("../../assets/logo-tile.png")} style={styles.icon} />
           <View style={styles.flex}>
             <View style={styles.head}>
               <Text style={styles.app}>SHEAPHERD</Text>
@@ -38,19 +36,10 @@ export function ZoneToast({ message, top }: { message: { id: number; text: strin
 const styles = StyleSheet.create({
   wrap: { position: "absolute", left: 10, right: 10, zIndex: 20 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12 },
-  icon: {
-    width: 38,
-    height: 38,
-    borderRadius: 9,
-    backgroundColor: colors.surface,
-    ...outline,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logo: { width: 32, height: 32 },
+  icon: { width: 38, height: 38 },
   flex: { flex: 1 },
   head: { flexDirection: "row", justifyContent: "space-between" },
-  app: { fontWeight: "800", letterSpacing: 0.6, fontSize: 13, color: colors.text },
+  app: { fontWeight: "600", fontSize: 13, color: colors.text },
   when: { fontSize: 13, color: colors.muted },
   body: { fontSize: 15, color: colors.text },
 });

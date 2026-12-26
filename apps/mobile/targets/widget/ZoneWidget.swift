@@ -24,7 +24,7 @@ private let levelColors: [Color] = [
   Color(red: 1.000, green: 0.800, blue: 0.000),
   Color(red: 1.000, green: 0.584, blue: 0.000),
   Color(red: 1.000, green: 0.369, blue: 0.227),
-  Color(red: 0.898, green: 0.224, blue: 0.208),
+  Color(red: 0.769, green: 0.086, blue: 0.110),
 ]
 
 struct ZoneView: View {

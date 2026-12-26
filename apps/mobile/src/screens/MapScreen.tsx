@@ -6,7 +6,7 @@ import MapView, { Marker, Polygon, Polyline, type LatLng as MapLatLng, type Regi
 import { api, type ItinerariesResponse, type LatLng, type VigilanceCell, type VigilanceResponse } from "../api";
 import { Glass } from "../components/Glass";
 import { MapControl } from "../components/MapControl";
-import { RoutePanel, formatDistance, routeColor } from "../components/RoutePanel";
+import { ROUTE_COLORS, RoutePanel, formatDistance } from "../components/RoutePanel";
 import { ZoneToast } from "../components/ZoneToast";
 import { SearchBar } from "../components/SearchBar";
 import type { Place } from "../geocoding";
@@ -15,7 +15,7 @@ import { UserLocationMarker } from "../components/UserLocationMarker";
 import { pointInPolygon, remainingDistance } from "../geo";
 import { useUserLocation } from "../location/useUserLocation";
 import { ZoneWidget } from "../../modules/zone-widget";
-import { WALK_M_PER_MIN, colors, outline, radius, vigilanceFill, vigilanceSolid } from "../theme";
+import { WALK_M_PER_MIN, colors, radius, vigilanceFill, vigilanceSolid } from "../theme";
 
 const toCoord = (p: { lat: number; lng: number }) => ({ latitude: p.lat, longitude: p.lng });
 
@@ -26,14 +26,6 @@ const DEFAULT_REGION = { latitude: 43.2965, longitude: 5.377, latitudeDelta: 0.0
 type FollowMode = "off" | "follow" | "compass";
 
 const FOLLOW_ZOOM = 17;
-/** Un libellé par niveau de vigilance (0 à 4), dans l'ordre de `vigilanceSolid`. */
-const VIGILANCE_LEGEND = [
-  "Vigilance habituelle",
-  "Vigilance légère",
-  "Vigilance modérée",
-  "Vigilance élevée",
-  "Vigilance très élevée",
-];
 /** Au-delà de ce zoom arrière, on n'affiche plus la grille (trop de cellules). */
 const MAX_GRID_DELTA = 0.06;
 
@@ -101,9 +93,6 @@ export function MapScreen() {
   }, [region, night, tooFar]);
 
   const cells = useMemo(() => (tooFar ? [] : vigilance?.cells ?? []), [tooFar, vigilance]);
-
-  /** Le serveur a répondu, mais n'a aucune zone à cet endroit. */
-  const outsideCoverage = showVigilance && !tooFar && !loading && !error && vigilance?.cells.length === 0;
 
   // La caméra suit l'utilisateur tant qu'il n'a pas déplacé la carte à la main.
   useEffect(() => {
@@ -247,16 +236,16 @@ export function MapScreen() {
       >
         {showVigilance &&
           cells.map((c) => (
-            <Polygon
-              key={c.h3}
-              coordinates={c.polygon.map(toCoord)}
-              fillColor={vigilanceFill[c.level]}
-              strokeColor={selected?.h3 === c.h3 ? colors.ink : "rgba(255,255,255,0.35)"}
-              strokeWidth={selected?.h3 === c.h3 ? 3 : 1}
-              tappable
-              onPress={() => setSelected(c)}
-            />
-          ))}
+              <Polygon
+                key={c.h3}
+                coordinates={c.polygon.map(toCoord)}
+                fillColor={vigilanceFill[c.level]}
+                strokeColor={selected?.h3 === c.h3 ? colors.text : "rgba(255,255,255,0.35)"}
+                strokeWidth={selected?.h3 === c.h3 ? 2 : 1}
+                tappable
+                onPress={() => setSelected(c)}
+              />
+            ))}
         {routes.map((r, i) =>
           i === selectedRoute ? null : (
             <Polyline
@@ -272,11 +261,11 @@ export function MapScreen() {
         )}
         {activeRoute && (
           <>
-            {/* Liseré crème sous le tracé pour qu'il ressorte sur la carte. */}
-            <Polyline coordinates={activeRoute.positions.map(toCoord)} strokeColor={colors.background} strokeWidth={10} zIndex={3} />
+            {/* Liseré blanc sous le tracé pour qu'il ressorte sur la carte. */}
+            <Polyline coordinates={activeRoute.positions.map(toCoord)} strokeColor="#FFFFFF" strokeWidth={10} zIndex={3} />
             <Polyline
               coordinates={activeRoute.positions.map(toCoord)}
-              strokeColor={routeColor(activeRoute)}
+              strokeColor={ROUTE_COLORS[activeRoute.profile]}
               strokeWidth={6}
               zIndex={4}
             />
@@ -294,7 +283,7 @@ export function MapScreen() {
         {destination && (
           <Marker coordinate={toCoord(destination)} anchor={{ x: 0.5, y: 1 }} title={destinationLabel ?? "Destination"}>
             <View style={styles.pin}>
-              <Ionicons name="flag" size={16} color={colors.onPrimary} />
+              <Ionicons name="flag" size={16} color="#FFFFFF" />
             </View>
             <View style={styles.pinTip} />
           </Marker>
@@ -353,17 +342,19 @@ export function MapScreen() {
                     label={`Ici : ${currentCell.label.replace("Vigilance ", "").toLowerCase()}`}
                   />
                 ) : null}
-                {showVigilance && !tooFar && !outsideCoverage && (
+                {showVigilance && !tooFar && (
                   <>
-                    {VIGILANCE_LEGEND.map((label, level) => (
-                      <LegendRow key={label} color={vigilanceSolid[level]} label={label} />
-                    ))}
+                    <LegendRow color={vigilanceSolid[0]} label="Vigilance habituelle" />
+                    <LegendRow color={vigilanceSolid[1]} label="Vigilance légère" />
+                    <LegendRow color={vigilanceSolid[2]} label="Vigilance modérée" />
+                    <LegendRow color={vigilanceSolid[3]} label="Vigilance élevée" />
+                    <LegendRow color={vigilanceSolid[4]} label="Vigilance très élevée" />
                   </>
                 )}
-                {activeRoute && <LegendRow color={routeColor(activeRoute)} label={activeRoute.label} />}
+                {activeRoute && <LegendRow color={ROUTE_COLORS[activeRoute.profile]} label={activeRoute.label} />}
                 {tooFar && showVigilance && <Text style={styles.legendHint}>Zoome pour voir les zones</Text>}
-                {outsideCoverage && (
-                  <Text style={styles.legendHint}>Sheapherd couvre Marseille pour l'instant. Pas de données ici.</Text>
+                {showVigilance && !tooFar && !loading && !error && vigilance && cells.length === 0 && (
+                  <Text style={styles.legendHint}>Pas encore de zones ici : Sheapherd couvre Marseille pour l'instant</Text>
                 )}
                 {(loading || routing) && <ActivityIndicator size="small" color={colors.primary} />}
               </View>
@@ -452,7 +443,7 @@ function CellDetails({
           <Text style={styles.detailsTitle}>{cell.label}</Text>
         </View>
         <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={10}>
-          <Ionicons name="close-circle" size={26} color={colors.steelDark} />
+          <Text style={styles.muted}>✕</Text>
         </Pressable>
       </View>
       <Text style={styles.muted}>
@@ -526,16 +517,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 16,
   },
-  bannerDist: { fontSize: 28, fontWeight: "800", color: colors.text, fontVariant: ["tabular-nums"] },
+  bannerDist: { fontSize: 28, fontWeight: "700", color: colors.text, fontVariant: ["tabular-nums"] },
   bannerEta: { fontSize: 17, color: colors.text, fontVariant: ["tabular-nums"] },
-  stop: { backgroundColor: colors.danger, borderRadius: radius.button, paddingHorizontal: 16, paddingVertical: 9, ...outline },
-  stopText: { color: colors.onPrimary, fontSize: 17, fontWeight: "600" },
+  stop: { backgroundColor: colors.danger, borderRadius: radius.button, paddingHorizontal: 16, paddingVertical: 9 },
+  stopText: { color: "#FFFFFF", fontSize: 17, fontWeight: "600" },
   bottom: { position: "absolute", left: 10, right: 10, bottom: 12, gap: 10 },
   bottomRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
   ctrls: { gap: 9 },
   legend: { padding: 12, gap: 6, maxWidth: 220 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 7 },
-  legendDot: { width: 13, height: 13, borderRadius: 6.5, borderWidth: 1.5, borderColor: colors.ink },
+  legendDot: { width: 10, height: 10, borderRadius: 5 },
   legendText: { color: colors.text, fontSize: 13 },
   legendHint: { color: colors.muted, fontSize: 12 },
   card: {},
@@ -547,7 +538,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
-    ...outline,
+    borderWidth: 3,
+    borderColor: "#FFFFFF",
   },
   pinTip: {
     alignSelf: "center",
@@ -558,24 +550,24 @@ const styles = StyleSheet.create({
     borderTopWidth: 8,
     borderLeftColor: "transparent",
     borderRightColor: "transparent",
-    borderTopColor: colors.ink,
+    borderTopColor: colors.primary,
     marginTop: -2,
   },
   consent: { padding: 16, gap: 10 },
-  consentTitle: { color: colors.text, fontSize: 17, fontWeight: "800" },
+  consentTitle: { color: colors.text, fontSize: 17, fontWeight: "700" },
   consentText: { color: colors.muted, lineHeight: 20 },
   consentHint: { color: colors.muted, fontSize: 12, textAlign: "center" },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   info: { color: colors.text },
   muted: { color: colors.muted },
-  legendSwatch: { width: 16, height: 16, borderRadius: 8, ...outline },
+  legendSwatch: { width: 12, height: 12, borderRadius: 6 },
   details: { gap: 6 },
-  detailsTitle: { color: colors.text, fontSize: 20, fontWeight: "800" },
+  detailsTitle: { color: colors.text, fontSize: 20, fontWeight: "700" },
   sourcesTitle: { color: colors.text, fontWeight: "600", marginTop: 4 },
   source: { color: colors.muted, fontSize: 12 },
   link: { textDecorationLine: "underline" },
   disclaimer: { color: colors.muted, fontSize: 11, fontStyle: "italic" },
   error: { color: colors.danger },
-  button: { backgroundColor: colors.primary, borderRadius: radius.button, padding: 12, alignItems: "center", ...outline },
-  buttonText: { color: colors.onPrimary, fontWeight: "600", fontSize: 17 },
+  button: { backgroundColor: colors.primary, borderRadius: radius.button, padding: 13, alignItems: "center" },
+  buttonText: { color: "#fff", fontWeight: "600", fontSize: 17 },
 });
