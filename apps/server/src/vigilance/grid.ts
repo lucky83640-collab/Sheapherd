@@ -244,6 +244,11 @@ export class VigilanceGrid {
     return this.find(h3)?.located.area.code.startsWith("132") ? 0 : null;
   }
 
+  /** true si la commune éteint son éclairage une partie de la nuit. */
+  lightsOffAt(h3: string): boolean {
+    return this.find(h3)?.located.area.lightsOff === true;
+  }
+
   /** Niveau de vigilance de chaque cellule demandée (pour le calcul d'itinéraire). Sans données : absent. */
   levels(incidents: Incident[], night: boolean, cells: Iterable<string>): Map<string, number> {
     const byCell = groupIncidents(incidents);

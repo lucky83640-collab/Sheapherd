@@ -81,6 +81,9 @@ export interface PlannedRoute {
   durationMinutes: number;
   positions: LatLng[];
   litShare: number;
+  /** Part du trajet dont l'éclairage n'est pas renseigné : à dire, plutôt que « non éclairé ». */
+  litUnknownShare: number;
+  fastRoadMeters: number;
   mainStreetShare: number;
   cameras: number;
   safetyScore: number;
