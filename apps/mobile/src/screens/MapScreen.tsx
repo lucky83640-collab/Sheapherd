@@ -6,7 +6,7 @@ import MapView, { Marker, Polygon, Polyline, type LatLng as MapLatLng, type Regi
 import { api, type ItinerariesResponse, type LatLng, type VigilanceCell, type VigilanceResponse } from "../api";
 import { Glass } from "../components/Glass";
 import { MapControl } from "../components/MapControl";
-import { ROUTE_COLORS, RoutePanel, formatDistance } from "../components/RoutePanel";
+import { RoutePanel, formatDistance, routeColor } from "../components/RoutePanel";
 import { ZoneToast } from "../components/ZoneToast";
 import { SearchBar } from "../components/SearchBar";
 import type { Place } from "../geocoding";
@@ -267,7 +267,7 @@ export function MapScreen() {
             <Polyline coordinates={activeRoute.positions.map(toCoord)} strokeColor={colors.background} strokeWidth={10} zIndex={3} />
             <Polyline
               coordinates={activeRoute.positions.map(toCoord)}
-              strokeColor={ROUTE_COLORS[activeRoute.profile]}
+              strokeColor={routeColor(activeRoute)}
               strokeWidth={6}
               zIndex={4}
             />
@@ -349,7 +349,7 @@ export function MapScreen() {
                     ))}
                   </>
                 )}
-                {activeRoute && <LegendRow color={ROUTE_COLORS[activeRoute.profile]} label={activeRoute.label} />}
+                {activeRoute && <LegendRow color={routeColor(activeRoute)} label={activeRoute.label} />}
                 {tooFar && showVigilance && <Text style={styles.legendHint}>Zoome pour voir les zones</Text>}
                 {outsideCoverage && (
                   <Text style={styles.legendHint}>Sheapherd couvre Marseille pour l'instant. Pas de données ici.</Text>

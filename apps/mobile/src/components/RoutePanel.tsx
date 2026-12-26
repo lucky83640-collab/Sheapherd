@@ -3,11 +3,15 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { PlannedRoute } from "../api";
 import { colors, outline, radius } from "../theme";
 
-export const ROUTE_COLORS: Record<PlannedRoute["profile"], string> = {
+const ROUTE_COLORS: Record<PlannedRoute["profile"], string> = {
   rapide: "#8F8A87",
   equilibre: "#4A5560",
   recommande: colors.primary,
 };
+
+/** Un même tracé peut répondre à plusieurs profils : s'il est recommandé, il en prend la couleur. */
+export const routeColor = (r: PlannedRoute) =>
+  ROUTE_COLORS[r.profiles.includes("recommande") ? "recommande" : r.profile];
 
 export const formatDistance = (m: number) =>
   m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`;
@@ -49,7 +53,7 @@ export function RoutePanel({
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
           >
-            <View style={[styles.swatch, { backgroundColor: ROUTE_COLORS[r.profile] }]} />
+            <View style={[styles.swatch, { backgroundColor: routeColor(r) }]} />
             <View style={styles.flex}>
               <Text style={styles.rowLabel}>{r.label}</Text>
               <Text style={styles.rowSub}>
