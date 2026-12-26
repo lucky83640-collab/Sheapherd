@@ -14,7 +14,7 @@ function resolveApiUrl(): string {
   return configured ?? "http://localhost:4000";
 }
 
-const API_URL = resolveApiUrl();
+export const API_URL = resolveApiUrl();
 
 export interface LatLng {
   lat: number;
