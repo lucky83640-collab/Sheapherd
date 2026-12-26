@@ -7,7 +7,7 @@ import { MapScreen } from "./src/screens/MapScreen";
 import { PlansScreen } from "./src/screens/PlansScreen";
 import { ReportScreen } from "./src/screens/ReportScreen";
 import { SosScreen } from "./src/screens/SosScreen";
-import { colors, outline } from "./src/theme";
+import { colors } from "./src/theme";
 
 const TABS = [
   { id: "carte", label: "Carte", icon: "map", iconOff: "map-outline" },
@@ -46,7 +46,7 @@ export default function App() {
         <View style={styles.tabBar} accessibilityRole="tablist">
           {TABS.map((t) => {
             const active = tab === t.id;
-            const color = t.id === "sos" ? colors.danger : active ? colors.primary : colors.steelDark;
+            const color = t.id === "sos" ? colors.danger : active ? colors.primary : "#999999";
             return (
               <Pressable
                 key={t.id}
@@ -73,7 +73,7 @@ function Page({ children }: { children: ReactNode }) {
   return <View style={[styles.page, { paddingTop: insets.top }]}>{children}</View>;
 }
 
-/** Écran de démarrage : le logo et le nom sur fond crème. */
+/** Écran de démarrage gris (systemGray), icône de l'app et nom en capitales blanches, comme dans Kamto. */
 function Splash() {
   const opacity = useRef(new Animated.Value(1)).current;
   const [done, setDone] = useState(false);
@@ -87,26 +87,33 @@ function Splash() {
   if (done) return null;
   return (
     <Animated.View style={[StyleSheet.absoluteFill, styles.splash, { opacity }]} pointerEvents="none">
-      <Image source={require("./assets/logo-mark.png")} style={styles.splashLogo} resizeMode="contain" />
+      <Image source={require("./assets/logo-tile.png")} style={styles.splashIcon} />
       <Text style={styles.splashName}>SHEAPHERD</Text>
     </Animated.View>
   );
 }
 
+/** Taille de l'icône au démarrage, la même que `imageWidth` du démarrage natif (app.json). */
+const SPLASH_ICON = 110;
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   content: { flex: 1 },
-  page: { flex: 1, backgroundColor: colors.background },
+  page: { flex: 1, backgroundColor: colors.surfaceMuted },
   tabBar: {
     flexDirection: "row",
-    backgroundColor: colors.background,
-    borderTopWidth: outline.borderWidth,
-    borderColor: outline.borderColor,
+    backgroundColor: "rgba(249, 249, 249, 0.96)",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(0, 0, 0, 0.3)",
     paddingTop: 6,
   },
   tab: { flex: 1, alignItems: "center", gap: 2, paddingBottom: 4 },
-  tabLabel: { fontSize: 10, fontWeight: "600" },
-  splash: { backgroundColor: colors.background, alignItems: "center", justifyContent: "center", gap: 18 },
-  splashLogo: { width: 260, height: 260 },
-  splashName: { color: colors.ink, fontSize: 40, fontWeight: "800", letterSpacing: 2.4 },
+  tabLabel: { fontSize: 10, fontWeight: "500" },
+  splash: { backgroundColor: colors.splash, alignItems: "center", justifyContent: "center" },
+  splashIcon: {
+    width: SPLASH_ICON,
+    height: SPLASH_ICON,
+  },
+  // Hors du flux : l'icône reste au centre exact, comme sur le démarrage natif.
+  splashName: { position: "absolute", top: "50%", marginTop: SPLASH_ICON / 2 + 18, color: "#FFFFFF", fontSize: 40, fontWeight: "800", letterSpacing: 2.4 },
 });

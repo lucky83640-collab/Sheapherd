@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../api";
-import { colors, outline, radius } from "../theme";
+import { colors, radius } from "../theme";
 
 export function SosScreen() {
   const [status, setStatus] = useState<string | null>(null);
@@ -36,21 +36,19 @@ export function SosScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, padding: 20, alignItems: "center", gap: 18 },
-  title: { fontSize: 28, fontWeight: "800", color: colors.text, alignSelf: "flex-start" },
+  title: { fontSize: 34, fontWeight: "700", color: colors.text, alignSelf: "flex-start" },
   sos: {
     width: 220,
     height: 220,
     borderRadius: 110,
     backgroundColor: colors.danger,
-    ...outline,
-    borderWidth: 6,
     alignItems: "center",
     justifyContent: "center",
     marginVertical: 20,
   },
-  sosText: { color: "#FFFFFF", fontSize: 48, fontWeight: "800" },
-  hint: { color: "#FFFFFF" },
+  sosText: { color: "#fff", fontSize: 48, fontWeight: "800" },
+  hint: { color: "#fff", opacity: 0.85 },
   status: { color: colors.text, textAlign: "center" },
-  call: { ...outline, backgroundColor: colors.steel, borderRadius: radius.button, padding: 14, alignSelf: "stretch", alignItems: "center" },
-  callText: { color: colors.text, fontWeight: "600" },
+  call: { backgroundColor: colors.surface, borderRadius: radius.button, padding: 14, alignSelf: "stretch", alignItems: "center" },
+  callText: { color: colors.primary, fontSize: 17, fontWeight: "600" },
 });
