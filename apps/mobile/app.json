@@ -4,6 +4,7 @@
     "slug": "sheapherd",
     "version": "0.1.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "app.sheapherd",
@@ -13,6 +14,10 @@
     },
     "android": {
       "package": "app.sheapherd",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FBF6EE"
+      },
       "permissions": [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION"
@@ -23,6 +28,14 @@
     },
     "plugins": [
       [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#8E8E93",
+          "image": "./assets/logo-tile.png",
+          "imageWidth": 110
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Sheapherd utilise ta position pour afficher les zones à risque autour de toi et calculer un itinéraire sûr.",
@@ -30,10 +43,6 @@
           "isAndroidBackgroundLocationEnabled": false
         }
       ]
-    ],
-    "splash": {
-      "backgroundColor": "#8E8E93",
-      "resizeMode": "contain"
-    }
+    ]
   }
 }

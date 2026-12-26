@@ -19,6 +19,8 @@ Sheapherd reprend le style de **Kamto**, l'autre app d'Antoine : un look iOS nat
 - **Un seul écran**, comme Kamto : pas d'onglets. Un bouton rond rouge **SOS** reste toujours visible sur la carte.
 - **Espace SOS** (panneau iOS) : d'abord les appels (17, 112, SMS au 114), puis la description de l'abonnement,
   puis un lien discret « Signaler un incident ici ». Les appels ne dépendent jamais du serveur ni de l'abonnement.
+- **Logo** : hache et bâton de berger sur un même manche, fond crème `#FBF6EE`. Source :
+  `apps/mobile/assets/logo/logo.svg` ; l'icône de l'app en est une version épaissie, lisible en petit.
 
 Code : `apps/mobile/src/theme.ts`, `components/Glass.tsx`, `components/MapControl.tsx`,
 `components/SearchBar.tsx`, `components/RoutePanel.tsx`, `components/ZoneToast.tsx`,
