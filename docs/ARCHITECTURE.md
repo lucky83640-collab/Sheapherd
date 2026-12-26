@@ -42,4 +42,4 @@ L'algorithme de Dijkstra cherche le chemin de coût minimal. Code : `packages/co
 
 ## Prochaine étape technique
 
-Remplacer le stockage en mémoire (`apps/server/src/store.ts`) par PostgreSQL + PostGIS, et le graphe de démo par un import OpenStreetMap (ou un moteur de routage comme Valhalla / GraphHopper avec des coûts personnalisés).
+Remplacer le stockage en mémoire (`apps/server/src/store.ts`) par PostgreSQL + PostGIS.

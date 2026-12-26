@@ -62,4 +62,34 @@ describe("planRoutes", () => {
     expect(route.positions[0]).toEqual(A);
     expect(route.positions.at(-1)).toEqual(D);
   });
+
+  it("part du milieu de la rue où l'on est, sans revenir au carrefour", () => {
+    // À mi-chemin du premier tronçon de la ruelle (0 → 1), vers D.
+    const [fast] = planRoutes(graph(), { lat: 43.3009, lng: 5.37001 }, D, false);
+    expect(fast.lengthMeters).toBe(300);
+    expect(fast.positions[0].lat).toBeCloseTo(43.3009, 5);
+    expect(fast.steps[0].instruction).toBe("Pars par traverse sombre");
+  });
+
+  it("relie deux points de la même rue, dans les deux sens", () => {
+    const low = { lat: 43.30045, lng: 5.37 };
+    const high = { lat: 43.30135, lng: 5.37 };
+    const [up] = planRoutes(graph(), low, high, false);
+    const [down] = planRoutes(graph(), high, low, false);
+    expect(up.lengthMeters).toBe(100);
+    expect(down.lengthMeters).toBe(100);
+    expect(up.positions[0].lat).toBeLessThan(up.positions.at(-1)!.lat);
+    expect(down.positions[0].lat).toBeGreaterThan(down.positions.at(-1)!.lat);
+  });
+
+  it("gère un départ égal à l'arrivée", () => {
+    const [route] = planRoutes(graph(), A, A, false);
+    expect(route.lengthMeters).toBe(0);
+  });
+
+  it("donne les indications du trajet recommandé", () => {
+    const safe = planRoutes(graph(), A, D, true).at(-1)!;
+    expect(safe.steps[0].instruction).toBe("Pars par boulevard éclairé");
+    expect(safe.steps.at(-1)!.type).toBe("arrivee");
+  });
 });
