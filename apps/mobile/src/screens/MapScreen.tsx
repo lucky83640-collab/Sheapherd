@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, Vibration, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, Vibration, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import MapView, { Marker, Polygon, Polyline, type LatLng as MapLatLng, type Region } from "react-native-maps";
+import MapView, { Marker, Polyline, type LatLng as MapLatLng, type Region } from "react-native-maps";
 import {
   ServerUnreachableError,
   api,
@@ -17,16 +17,28 @@ import { MapControl } from "../components/MapControl";
 import { SosSheet } from "../components/SosSheet";
 import { NavBanner } from "../components/NavBanner";
 import { ROUTE_COLORS, RoutePanel, formatDistance } from "../components/RoutePanel";
+import { VigilanceLayer } from "../components/VigilanceLayer";
 import { ZoneToast } from "../components/ZoneToast";
 import { SearchBar } from "../components/SearchBar";
 import type { Place } from "../geocoding";
+import { RouteLandmarks } from "../components/RouteLandmarks";
 import { UserLocationMarker } from "../components/UserLocationMarker";
 import { distanceMeters, pointInPolygon } from "../geo";
 import { useUserLocation } from "../location/useUserLocation";
+import { ZoneWidget } from "../../modules/zone-widget";
 import { profileOf } from "../navigation/guidance";
 import { useGuidance } from "../navigation/useGuidance";
-import { colors, radius, shadow, vigilanceFill, vigilanceSolid } from "../theme";
+import { LOCATION_PRIVACY } from "../privacy";
+import { SettingsSheet } from "../settings/SettingsSheet";
+import { zoneAlert } from "../settings/settings";
+import { useSettings } from "../settings/useSettings";
+import { isNight } from "../sun";
+import { useNow } from "../useNow";
+import { VIEW_STYLE, boundsToLoad, pickLabels, type MapLabel } from "../zones";
+import { colors, radius, shadow, noDataSolid, vigilanceSolid } from "../theme";
 
+/** Avance prise sur la nuit pour choisir un trajet éclairé : une marche d'une demi-heure. */
+const DUSK_MS = 30 * 60_000;
 const toCoord = (p: { lat: number; lng: number }) => ({ latitude: p.lat, longitude: p.lng });
 
 /** Région affichée tant qu'on n'a pas la position (démo : Vieux-Port, Marseille). */
@@ -36,15 +48,18 @@ const DEFAULT_REGION = { latitude: 43.2965, longitude: 5.377, latitudeDelta: 0.0
 type FollowMode = "off" | "follow" | "compass";
 
 const FOLLOW_ZOOM = 17;
-/** Au-delà de ce zoom arrière, on n'affiche plus la grille (trop de cellules). */
-const MAX_GRID_DELTA = 0.06;
-/** Marge autour de l'écran (~300 m) : de près, le centre de la zone où l'on marche peut être hors de l'écran. */
-const GRID_MARGIN = { lat: 0.0027, lng: 0.0037 };
+/**
+ * Même cadrage pour Apple Plans, qui ignore `zoom` et attend la hauteur de la caméra (m).
+ * Sans hauteur, la vue inclinée du mode boussole s'éloigne un peu plus à chaque position.
+ */
+const FOLLOW_ALTITUDE = { follow: 1000, compass: 500 };
 
 export function MapScreen() {
   const mapRef = useRef<MapView>(null);
   const insets = useSafeAreaInsets();
-  const [showVigilance, setShowVigilance] = useState(true);
+  const { settings, update: updateSettings } = useSettings();
+  const showVigilance = settings.showZones;
+  const [showSettings, setShowSettings] = useState(false);
   const [showSos, setShowSos] = useState(false);
   /** Navigation en cours (après « Démarrer »). */
   const [navigating, setNavigating] = useState(false);
@@ -55,7 +70,15 @@ export function MapScreen() {
   const location = useUserLocation();
   const { position } = location;
 
+  // Tient le widget à jour pendant que l'app est ouverte (sans effet si l'option n'est pas activée).
+  useEffect(() => {
+    if (position?.accuracy == null) return;
+    void ZoneWidget?.update(position.lat, position.lng, position.accuracy, position.timestamp).catch(() => {});
+  }, [position]);
+
   const [vigilance, setVigilance] = useState<VigilanceResponse | null>(null);
+  /** Dernières cellules fines reçues : gardent le niveau « ici » quand on dézoome, sans rien demander de plus au serveur. */
+  const [detail, setDetail] = useState<VigilanceCell[]>([]);
   const [selected, setSelected] = useState<VigilanceCell | null>(null);
   const [region, setRegion] = useState<Region>(DEFAULT_REGION);
   const [destination, setDestination] = useState<LatLng | null>(null);
@@ -64,7 +87,9 @@ export function MapScreen() {
   const [routing, setRouting] = useState(false);
   /** Départ utilisé quand la position n'est pas disponible : centre de la carte au moment de l'appui long. */
   const [fallbackOrigin, setFallbackOrigin] = useState<LatLng | null>(null);
-  const [night, setNight] = useState(new Date().getHours() >= 20 || new Date().getHours() < 7);
+  /** Jour ou nuit d'après le soleil, à l'endroit regardé pour les zones et au départ pour les trajets. */
+  const now = useNow();
+  const night = isNight(now, { lat: region.latitude, lng: region.longitude });
   const [error, setError] = useState<string | null>(null);
   /** Dernier chargement des zones impossible faute de serveur. */
   const [serverDown, setServerDown] = useState(false);
@@ -74,26 +99,22 @@ export function MapScreen() {
   const [loading, setLoading] = useState(false);
   const [follow, setFollow] = useState<FollowMode>("follow");
   const centeredOnce = useRef(false);
-
-  const tooFar = region.latitudeDelta > MAX_GRID_DELTA;
+  /** Dernier mode appliqué à la caméra. */
+  const framedMode = useRef<FollowMode | null>(null);
 
   // Charge les cellules de vigilance de la zone visible (attend que la carte soit immobile).
   useEffect(() => {
-    if (tooFar) return;
     let cancelled = false;
     const timer = setTimeout(() => {
       setLoading(true);
-      const bbox = {
-        south: region.latitude - region.latitudeDelta / 2 - GRID_MARGIN.lat,
-        north: region.latitude + region.latitudeDelta / 2 + GRID_MARGIN.lat,
-        west: region.longitude - region.longitudeDelta / 2 - GRID_MARGIN.lng,
-        east: region.longitude + region.longitudeDelta / 2 + GRID_MARGIN.lng,
-      };
       api
-        .vigilance(bbox, night)
+        .vigilance(boundsToLoad(region), night)
         .then((v) => {
           if (cancelled) return;
           setVigilance(v);
+          if (v.kind === "cellule") setDetail(v.cells);
+          // La zone choisie n'existe plus quand le découpage change.
+          setSelected((c) => (c && v.cells.some((x) => x.h3 === c.h3) ? c : null));
           setError(null);
           setServerDown(false);
         })
@@ -103,12 +124,12 @@ export function MapScreen() {
           setServerDown(e instanceof ServerUnreachableError);
         })
         .finally(() => !cancelled && setLoading(false));
-    }, 400);
+    }, 250);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [region, night, tooFar, retry]);
+  }, [region, night, retry]);
 
   // Serveur injoignable : on réessaie de temps en temps, même si la carte ne bouge pas.
   useEffect(() => {
@@ -117,36 +138,60 @@ export function MapScreen() {
     return () => clearTimeout(timer);
   }, [serverDown, retry]);
 
-  const cells = useMemo(() => (tooFar ? [] : vigilance?.cells ?? []), [tooFar, vigilance]);
+  const cells = useMemo(() => vigilance?.cells ?? [], [vigilance]);
+  const kind = vigilance?.kind ?? "cellule";
+  const screen = useWindowDimensions();
+  const labels = useMemo(
+    () => pickLabels(kind, cells, vigilance?.hotSpots ?? [], region, screen),
+    [kind, cells, vigilance, region, screen],
+  );
+
+  const zoomTo = useCallback((points: LatLng[]) => {
+    setFollow("off");
+    setSelected(null);
+    mapRef.current?.fitToCoordinates(points.map(toCoord), {
+      edgePadding: { top: 120, right: 40, bottom: 200, left: 40 },
+      animated: true,
+    });
+  }, []);
+  /** Toucher une ville signalée : on s'approche assez pour voir ses zones. */
+  const onLabelPress = useCallback((l: MapLabel) => {
+    if (l.level === null) return;
+    const { lat, lng } = l.position;
+    zoomTo([{ lat: lat - 0.03, lng: lng - 0.02 }, { lat: lat + 0.03, lng: lng + 0.02 }]);
+  }, [zoomTo]);
 
   // La caméra suit l'utilisateur tant qu'il n'a pas déplacé la carte à la main.
   useEffect(() => {
     if (!position || !mapRef.current) return;
     if (follow === "off" && centeredOnce.current) return;
+    const mode = follow === "compass" ? "compass" : "follow";
+    // En mode boussole, le cadrage est fixe. Sinon, on ne le règle qu'en changeant de mode, pour garder le zoom choisi à la main.
+    const reframe = mode === "compass" || framedMode.current !== mode;
+    framedMode.current = mode;
     mapRef.current.animateCamera(
       {
         center: toCoord(position),
-        heading: follow === "compass" ? position.heading ?? 0 : 0,
-        pitch: follow === "compass" ? 45 : 0,
-        ...(centeredOnce.current ? {} : { zoom: FOLLOW_ZOOM }),
+        heading: mode === "compass" ? position.heading ?? 0 : 0,
+        pitch: mode === "compass" ? 45 : 0,
+        ...(reframe ? { zoom: FOLLOW_ZOOM, altitude: FOLLOW_ALTITUDE[mode] } : {}),
       },
       { duration: centeredOnce.current ? 400 : 800 },
     );
     centeredOnce.current = true;
   }, [position, follow]);
 
-  /** Cellule de vigilance où se trouve l'utilisateur. */
+  /** Cellule où se trouve l'utilisateur : toujours une cellule fine, jamais la moyenne d'une vue large. */
   const currentCell = useMemo(
-    () => (position ? vigilance?.cells.find((c) => pointInPolygon(position, c.polygon)) : undefined),
-    [position, vigilance],
+    () => (position ? detail.find((c) => pointInPolygon(position, c.polygon)) : undefined),
+    [position, detail],
   );
 
   const onLocatePress = () => {
     if (location.status !== "watching") return void location.start();
+    // Le cadrage est refait par l'effet qui suit la position.
+    framedMode.current = null;
     setFollow((f) => (f === "follow" ? "compass" : "follow"));
-    if (position) {
-      mapRef.current?.animateCamera({ center: toCoord(position), zoom: FOLLOW_ZOOM }, { duration: 400 });
-    }
   };
 
   // Appui long sur la carte : destination. Départ : ma position, sinon le centre de la carte.
@@ -168,6 +213,8 @@ export function MapScreen() {
 
   const origin: LatLng | null = position ? { lat: position.lat, lng: position.lng } : fallbackOrigin;
   // Le départ n'est recalculé que si l'on s'est déplacé d'environ 50 m, pas à chaque position GPS.
+  // Départ peu avant la nuit : une partie du trajet se fera dans le noir, l'éclairage compte déjà.
+  const routeNight = origin ? isNight(now, origin) || isNight(new Date(now.getTime() + DUSK_MS), origin) : night;
   const originKey = origin ? `${origin.lat.toFixed(3)},${origin.lng.toFixed(3)}` : null;
 
   const navigatingRef = useRef(false);
@@ -179,7 +226,7 @@ export function MapScreen() {
     let cancelled = false;
     setRouting(true);
     api
-      .itineraries(origin, destination, night)
+      .itineraries(origin, destination, routeNight)
       .then((r) => {
         // Une réponse demandée avant « Démarrer » ne doit pas remplacer le trajet que l'on suit.
         if (cancelled || navigatingRef.current) return;
@@ -203,7 +250,7 @@ export function MapScreen() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [destination, originKey, night]);
+  }, [destination, originKey, routeNight]);
 
   const clearRoute = () => {
     setDestination(null);
@@ -222,16 +269,23 @@ export function MapScreen() {
   // Alerte façon notification quand le niveau de vigilance change sous nos pieds.
   const lastLevel = useRef<number | null>(null);
   useEffect(() => {
-    if (!currentCell) return;
+    if (!currentCell || currentCell.level === null) return;
     const prev = lastLevel.current;
     lastLevel.current = currentCell.level;
-    if (prev === null || prev === currentCell.level) return;
-    const place = currentCell.quartier ? ` (${currentCell.quartier})` : "";
-    if (currentCell.level >= 2 && currentCell.level > prev) {
+    const alert = zoneAlert(prev, currentCell.level, settings);
+    if (!alert) return;
+    const name = currentCell.quartier ?? currentCell.area;
+    const place = name ? ` (${name})` : "";
+    if (alert.kind === "enter") {
       setToast({ id: Date.now(), text: `Tu entres dans une zone de ${currentCell.label.toLowerCase()}${place}.` });
-      if (currentCell.level >= 3) Vibration.vibrate(400);
-    } else if (currentCell.level < 2 && prev >= 2) {
-      setToast({ id: Date.now(), text: `Tu quittes la zone de vigilance${place}.` });
+      if (alert.vibrate) Vibration.vibrate(400);
+    } else {
+      // Avec un seuil haut, on peut passer sous le seuil et rester dans une zone de vigilance.
+      const text =
+        currentCell.level >= 2
+          ? `Tu es maintenant en ${currentCell.label.toLowerCase()}${place}.`
+          : `Tu quittes la zone de vigilance${place}.`;
+      setToast({ id: Date.now(), text });
     }
   }, [currentCell]);
   const following = follow !== "off" && location.status === "watching";
@@ -242,7 +296,7 @@ export function MapScreen() {
     position,
     destination,
     profile: navProfile,
-    night,
+    night: routeNight,
     onReroute: (response, index) => {
       const route = response.routes[index];
       setItineraries(response);
@@ -256,7 +310,7 @@ export function MapScreen() {
   });
   // En navigation, le bandeau dit déjà que le serveur est injoignable.
   const shownError = navigating && serverDown ? null : error;
-  const levelColor = vigilanceSolid[currentCell?.level ?? 0];
+  const levelColor = currentCell?.level === null ? noDataSolid : vigilanceSolid[currentCell?.level ?? 0];
 
   // Arrivée : à moins de 25 m de la fin du trajet (et pas seulement à sa hauteur, dans une rue parallèle).
   const routeEnd = activeRoute?.positions[activeRoute.positions.length - 1];
@@ -289,18 +343,16 @@ export function MapScreen() {
         onPress={() => setSelected(null)}
         onLongPress={(e) => onLongPress(e.nativeEvent.coordinate)}
       >
-        {showVigilance &&
-          cells.map((c) => (
-              <Polygon
-                key={c.h3}
-                coordinates={c.polygon.map(toCoord)}
-                fillColor={vigilanceFill[c.level]}
-                strokeColor={selected?.h3 === c.h3 ? colors.text : "rgba(255,255,255,0.35)"}
-                strokeWidth={selected?.h3 === c.h3 ? 2 : 1}
-                tappable
-                onPress={() => setSelected(c)}
-              />
-            ))}
+        {showVigilance && (
+          <VigilanceLayer
+            kind={kind}
+            cells={cells}
+            labels={labels}
+            selectedId={selected?.h3 ?? null}
+            onSelect={setSelected}
+            onLabelPress={onLabelPress}
+          />
+        )}
         {routes.map((r, i) =>
           // En navigation, seul le trajet suivi reste à l'écran.
           i === selectedRoute || navigating ? null : (
@@ -327,6 +379,7 @@ export function MapScreen() {
             />
           </>
         )}
+        {activeRoute && <RouteLandmarks route={activeRoute} region={region} />}
         {activeRoute?.worst && (
           <Polyline
             coordinates={activeRoute.worst.positions.map(toCoord)}
@@ -384,7 +437,7 @@ export function MapScreen() {
       {/* En bas : légende à gauche, boutons à droite ; au-dessus, la carte des trajets ou d'une zone. */}
       <View style={[styles.bottom, { bottom: insets.bottom + 8 }]} pointerEvents="box-none">
         <View style={styles.bottomRow} pointerEvents="box-none">
-          {!selected && !(itineraries && routes.length > 0 && !navigating) ? (
+          {settings.showLegend && !selected && !(itineraries && routes.length > 0 && !navigating) ? (
             <Glass>
               <View style={styles.legend}>
                 <LegendRow color={colors.walker} label="Ma position" />
@@ -394,19 +447,28 @@ export function MapScreen() {
                     label={`Ici : ${currentCell.label.replace("Vigilance ", "").toLowerCase()}`}
                   />
                 ) : null}
-                {showVigilance && !tooFar && (
+                {showVigilance && (
                   <>
+                    {VIEW_STYLE[kind].legend && <Text style={styles.legendTitle}>{VIEW_STYLE[kind].legend}</Text>}
                     <LegendRow color={vigilanceSolid[0]} label="Vigilance habituelle" />
                     <LegendRow color={vigilanceSolid[1]} label="Vigilance légère" />
                     <LegendRow color={vigilanceSolid[2]} label="Vigilance modérée" />
                     <LegendRow color={vigilanceSolid[3]} label="Vigilance élevée" />
                     <LegendRow color={vigilanceSolid[4]} label="Vigilance très élevée" />
+                    {cells.some((c) => c.level === null) && <LegendRow color={noDataSolid} label="Pas de données" />}
                   </>
                 )}
                 {activeRoute && <LegendRow color={ROUTE_COLORS[activeRoute.profile]} label={activeRoute.label} />}
-                {tooFar && showVigilance && <Text style={styles.legendHint}>Zoome pour voir les zones</Text>}
-                {showVigilance && !tooFar && !loading && !error && vigilance && cells.length === 0 && (
-                  <Text style={styles.legendHint}>Pas encore de zones ici : Sheapherd couvre Marseille pour l'instant</Text>
+                {showVigilance && labels.some((l) => l.level !== null) && (
+                  <View style={styles.legendItem}>
+                    <View style={styles.legendCity}>
+                      <View style={[styles.legendDot, { backgroundColor: vigilanceSolid[3] }]} />
+                    </View>
+                    <Text style={styles.legendText}>Ville avec des zones élevées</Text>
+                  </View>
+                )}
+                {showVigilance && !loading && !error && vigilance && cells.length === 0 && (
+                  <Text style={styles.legendHint}>Pas de zones ici : Shepherd couvre la France</Text>
                 )}
                 {(loading || routing) && <ActivityIndicator size="small" color={colors.primary} />}
               </View>
@@ -437,15 +499,10 @@ export function MapScreen() {
                 icon={showVigilance ? "layers" : "layers-outline"}
                 label={showVigilance ? "Masquer les zones de vigilance" : "Afficher les zones de vigilance"}
                 selected={showVigilance}
-                onPress={() => setShowVigilance((v) => !v)}
+                onPress={() => updateSettings({ showZones: !showVigilance })}
               />
             )}
-            <MapControl
-              icon={night ? "moon" : "sunny-outline"}
-              label={night ? "Mode nuit activé" : "Mode jour activé"}
-              selected={night}
-              onPress={() => setNight((n) => !n)}
-            />
+            <MapControl icon="settings-sharp" label="Réglages" onPress={() => setShowSettings(true)} />
           </View>
         </View>
 
@@ -453,7 +510,7 @@ export function MapScreen() {
           <Glass rounded={22} style={styles.card}>
             <View style={styles.cardInner}>
               {selected ? (
-                <CellDetails cell={selected} response={vigilance} onClose={() => setSelected(null)} />
+                <CellDetails cell={selected} response={vigilance} onClose={() => setSelected(null)} onZoom={() => zoomTo(selected.polygon)} />
               ) : itineraries && routes.length > 0 && !navigating ? (
                 <RoutePanel
                   routes={routes}
@@ -462,7 +519,7 @@ export function MapScreen() {
                   onClose={clearRoute}
                   onStart={startNavigation}
                   attribution={itineraries.attribution}
-                  night={night}
+                  night={routeNight}
                 />
               ) : null}
               {shownError && <Text style={styles.error}>{shownError}</Text>}
@@ -471,6 +528,14 @@ export function MapScreen() {
         )}
       </View>
 
+      <SettingsSheet
+        visible={showSettings}
+        onClose={() => setShowSettings(false)}
+        settings={settings}
+        onChange={updateSettings}
+        sources={vigilance?.sources ?? null}
+        onAskLocation={location.start}
+      />
       <SosSheet visible={showSos} onClose={() => setShowSos(false)} />
     </View>
   );
@@ -489,16 +554,19 @@ function CellDetails({
   cell,
   response,
   onClose,
+  onZoom,
 }: {
   cell: VigilanceCell;
   response: VigilanceResponse | null;
   onClose: () => void;
+  onZoom: () => void;
 }) {
+  const wide = response !== null && response.kind !== "cellule";
   return (
     <View style={styles.details}>
       <View style={styles.row}>
         <View style={styles.legendItem}>
-          <View style={[styles.legendSwatch, { backgroundColor: vigilanceSolid[cell.level] }]} />
+          <View style={[styles.legendSwatch, { backgroundColor: cell.level === null ? noDataSolid : vigilanceSolid[cell.level] }]} />
           <Text style={styles.detailsTitle}>{cell.label}</Text>
         </View>
         <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={10}>
@@ -506,13 +574,25 @@ function CellDetails({
         </Pressable>
       </View>
       <Text style={styles.muted}>
-        {[cell.quartier, cell.area, response?.night ? "de nuit" : "de jour"].filter(Boolean).join(" · ")}
+        {[cell.quartier, cell.area, wide ? VIEW_STYLE[response.kind].scope : null, response?.night ? "de nuit" : "de jour"].filter(Boolean).join(" · ")}
       </Text>
       {cell.factors.map((f) => (
         <Text key={f.label} style={styles.info}>
           {f.effect > 1 ? "▲" : f.effect < 1 ? "▼" : "•"} {f.label}
         </Text>
       ))}
+      {wide && cell.highShare !== null && (
+        <Text style={styles.info}>
+          {cell.highShare === 0
+            ? "• Aucune activité en zone élevée"
+            : `• ${cell.highShare} % de l'activité (commerces, bureaux…) est en zone élevée ou très élevée`}
+        </Text>
+      )}
+      {wide && (
+        <Pressable style={styles.button} onPress={onZoom} accessibilityRole="button">
+          <Text style={styles.buttonText}>Voir de plus près</Text>
+        </Pressable>
+      )}
       <Text style={styles.sourcesTitle}>Sources</Text>
       {response?.sources.map((s) => (
         <Text
@@ -551,7 +631,7 @@ function LocationConsentCard({
       <Text style={styles.consentText}>
         {off
           ? "Active la localisation dans les réglages du téléphone pour voir où tu es."
-          : "Sheapherd utilise ta position uniquement pendant que l'app est ouverte, pour te montrer les zones autour de toi. Notre serveur reçoit seulement la zone affichée sur la carte, ton point de départ quand tu demandes un trajet et ta position si tu t'en écartes, pour le recalculer. Il ne les enregistre pas. Un SOS ou un signalement envoie aussi ta position."}
+          : LOCATION_PRIVACY}
       </Text>
       <Pressable
         style={styles.button}
@@ -589,6 +669,8 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: "row", alignItems: "center", gap: 7 },
   legendDot: { width: 10, height: 10, borderRadius: 5 },
   legendText: { color: colors.text, fontSize: 13 },
+  legendTitle: { color: colors.text, fontSize: 13, fontWeight: "600" },
+  legendCity: { padding: 2, marginLeft: -2, borderRadius: 8, backgroundColor: "#FFFFFF" },
   legendHint: { color: colors.muted, fontSize: 12 },
   card: {},
   cardInner: { padding: 16, gap: 8 },

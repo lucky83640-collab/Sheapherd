@@ -13,7 +13,7 @@ export class Store {
   alerts: Alert[] = [];
   claims: RewardClaim[] = [];
   vigilance = new VigilanceGrid();
-  /** Réseau de rues OpenStreetMap (null si data/marseille-rues.json.gz est absent). */
+  /** Réseau de rues OpenStreetMap (voir RUES_DIR dans docs/NAVIGATION.md). */
   streets: StreetNetwork | null;
   /** Abonnements Protection actifs : valeur de démonstration en attendant la facturation. */
   activeSubscribers = 1_000;

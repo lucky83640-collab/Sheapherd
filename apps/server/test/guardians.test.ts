@@ -91,7 +91,7 @@ describe("alerte", () => {
     expect(seen.alert.phase).toBe("proposee");
     expect(seen.alert.zone.center).not.toEqual(VICTIM);
     expect(distanceMeters(seen.alert.zone.center, VICTIM)).toBeLessThan(150);
-    expect(JSON.stringify(seen)).not.toContain(String(VICTIM.lat));
+    expect(JSON.stringify(seen)).not.toMatch(/43\.2945[,}]/); // la valeur exacte, pas un tirage qui commence pareil
     expect(JSON.stringify(seen)).not.toContain("Inès");
 
     // Le plus loin répond en premier, mais c'est le plus proche qui est retenu.

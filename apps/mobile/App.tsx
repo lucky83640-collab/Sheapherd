@@ -33,7 +33,7 @@ function Splash() {
   return (
     <Animated.View style={[StyleSheet.absoluteFill, styles.splash, { opacity }]} pointerEvents="none">
       <Image source={require("./assets/logo-tile.png")} style={styles.splashIcon} />
-      <Text style={styles.splashName}>SHEAPHERD</Text>
+      <Text style={styles.splashName}>SHEPHERD</Text>
     </Animated.View>
   );
 }

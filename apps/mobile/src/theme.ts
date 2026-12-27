@@ -50,5 +50,9 @@ export const vigilanceFill = [
 ];
 export const vigilanceSolid = ["#34C759", "#FFCC00", "#FF9500", "#FF5E3A", "#C4161C"];
 
+/** Commune sans chiffres officiels publiés : gris neutre, ni rassurant ni alarmant. */
+export const noDataFill = "rgba(142, 142, 147, 0.16)";
+export const noDataSolid = "#8E8E93";
+
 /** Vitesse de marche (4,8 km/h), la même que le serveur. */
 export const WALK_M_PER_MIN = 80;

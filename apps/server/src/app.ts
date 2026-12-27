@@ -2,9 +2,10 @@ import cors from "cors";
 import express, { type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { SUBSCRIPTION_PLANS, evaluateClaim } from "@sheapherd/core";
+import type { PlanError } from "./navigation/streets.js";
 import { guardiansRouter } from "./guardians/router.js";
 import { GuardianService } from "./guardians/service.js";
-import { SUBSCRIPTION_PLANS, evaluateClaim, planRoutes } from "@sheapherd/core";
 import { Store } from "./store.js";
 
 const latLng = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
@@ -33,8 +34,13 @@ const latLngParam = z
   .pipe(z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)]))
   .transform(([lat, lng]) => ({ lat, lng }));
 
-/** Distance maximale entre le point demandé et la rue la plus proche. */
-const MAX_SNAP_METERS = 300;
+/** Quand aucun trajet n'est proposé, l'app affiche la raison telle quelle. */
+const PLAN_ERRORS: Record<PlanError, { status: number; message: string }> = {
+  depart_hors_zone: { status: 422, message: "Pas de trajet : aucune rue ouverte aux piétons n'est connue à moins de 300 m du départ. {zone}" },
+  arrivee_hors_zone: { status: 422, message: "Pas de trajet : aucune rue ouverte aux piétons n'est connue à moins de 300 m de l'arrivée. {zone}" },
+  trop_loin: { status: 422, message: "C'est à plus de 20 km : trop loin pour un trajet à pied." },
+  aucun_trajet: { status: 404, message: "Aucun trajet à pied trouvé entre ces deux points (île, passage fermé ou données incomplètes)." },
+};
 
 const claimInput = z.object({
   guardianId: z.string().min(1),
@@ -70,12 +76,17 @@ export function createApp(store = new Store(), options: AppOptions = {}) {
     const bbox = bboxInput.safeParse(req.query);
     if (!bbox.success) return res.status(400).json({ error: "south, west, north et east requis" });
     const night = req.query.night === "true";
-    const { cells, truncated } = store.vigilance.query(bbox.data, store.incidents, night);
+    const { kind, resolution, cells, truncated, hotSpots, sources } = store.vigilance.query(bbox.data, store.incidents, night);
     res.json({
-      city: store.vigilance.city.city,
+      city: "France",
       night,
-      demo: store.vigilance.sources.some((s) => s.demo),
-      sources: store.vigilance.sources,
+      demo: sources.some((s) => s.demo),
+      sources,
+      /** Découpage choisi selon la taille du rectangle : cellule, secteur, commune, intercommunalite ou departement. */
+      kind,
+      resolution,
+      /** Vues larges : villes qui ont des zones élevées, que la moyenne pourrait cacher. */
+      hotSpots,
       truncated,
       cells,
     });
@@ -96,17 +107,21 @@ export function createApp(store = new Store(), options: AppOptions = {}) {
     const from = latLngParam.safeParse(req.query.from);
     const to = latLngParam.safeParse(req.query.to);
     if (!from.success || !to.success) return res.status(400).json({ error: "from et to requis au format lat,lng" });
-    const a = streets.nearestEdge(from.data);
-    const b = streets.nearestEdge(to.data);
-    if (!a || a.distance > MAX_SNAP_METERS) return res.status(422).json({ error: "Départ trop loin d'une rue de Marseille" });
-    if (!b || b.distance > MAX_SNAP_METERS) return res.status(422).json({ error: "Arrivée trop loin d'une rue de Marseille" });
     const night = req.query.night === "true";
-    const routes = planRoutes(streets.graph, from.data, to.data, night, (_g, p) => (p === from.data ? a : b));
-    if (routes.length === 0) return res.status(404).json({ error: "Aucun itinéraire trouvé" });
+    const plan = streets.plan(from.data, to.data, night);
+    if ("error" in plan) {
+      const { status, message } = PLAN_ERRORS[plan.error];
+      return res.status(status).json({ error: message.replace("{zone}", `Les trajets couvrent ${streets.zone}.`), code: plan.error });
+    }
     res.json({
       night,
       attribution: streets.attribution,
-      routes: routes.map(({ parts: _parts, ...r }) => r),
+      osmDate: streets.osmDate,
+      routes: plan.routes.map((route) => {
+        const { parts: _parts, ...r } = route;
+        const { lamps, cameras } = streets.landmarks(route, plan.graph);
+        return { ...r, lampPositions: lamps, cameraPositions: cameras };
+      }),
     });
   });
 

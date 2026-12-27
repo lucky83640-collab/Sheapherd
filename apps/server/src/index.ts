@@ -7,7 +7,7 @@ if (demo) console.log("Mode démonstration : identités validées d'office, aler
 const testAlerts = process.env.SHEAPHERD_TEST_ALERTS === "1";
 if (testAlerts) console.log("Alertes aux Gardiens ouvertes, pour des essais.");
 createApp(undefined, { demo, testAlerts, moderationToken: process.env.SHEAPHERD_MODERATION_TOKEN || undefined }).listen(port, () => {
-  console.log(`Sheapherd API sur http://localhost:${port}`);
+  console.log(`Shepherd API sur http://localhost:${port}`);
   // Adresses joignables depuis un téléphone sur le même Wi-Fi.
   for (const addrs of Object.values(networkInterfaces())) {
     for (const a of addrs ?? []) {
