@@ -94,8 +94,14 @@ export interface PlannedRoute {
   durationMinutes: number;
   positions: LatLng[];
   litShare: number;
+  /** Part du trajet dont l'éclairage n'est pas renseigné : à dire, plutôt que « non éclairé ». */
+  litUnknownShare: number;
+  fastRoadMeters: number;
   mainStreetShare: number;
   cameras: number;
+  /** Lampadaires et caméras connus à moins de 30 m du trajet. Absents si le serveur est plus ancien que l'app. */
+  lampPositions?: LatLng[];
+  cameraPositions?: LatLng[];
   safetyScore: number;
   worst: { name: string | null; lengthMeters: number; reasons: string[]; positions: LatLng[] } | null;
   reasons: string[];

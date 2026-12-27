@@ -22,7 +22,7 @@ export const PROFILE_LABELS: Record<RouteProfile, string> = {
 };
 
 /** Poids du risque dans le coût d'un tronçon (coût = longueur × (1 + α × risque)). */
-export const PROFILE_ALPHA: Record<RouteProfile, number> = { rapide: 0, equilibre: 0.8, recommande: 2.5 };
+export const PROFILE_ALPHA: Record<RouteProfile, number> = { rapide: 0, equilibre: 1.2, recommande: 4 };
 
 /** Vitesse de marche en m/min (4,8 km/h). */
 export const WALK_SPEED_M_PER_MIN = 80;
@@ -36,13 +36,15 @@ export interface NavGraph {
   edgeLength: Float32Array;
   /** Fréquentation estimée de 0 à 1. */
   edgeFootfall: Float32Array;
-  /** 1 si éclairé la nuit, 0 sinon. */
+  /** Éclairage la nuit : LIT_NO, LIT_YES ou LIT_UNKNOWN. On n'affirme jamais qu'une rue est éclairée sans donnée. */
   edgeLit: Uint8Array;
   /** Caméras connues à proximité. */
   edgeCameras: Uint8Array;
   /** Identifiants des caméras proches de chaque tronçon (pour ne compter chaque caméra qu'une fois). */
-  edgeCameraIds?: number[][];
-  /** Niveau de vigilance (0 à 4) de jour et de nuit. */
+  edgeCameraIds?: Map<number, number[]>;
+  /** Combinaison de EDGE_FAST_ROAD, EDGE_CLOSED_AT_NIGHT, EDGE_IN_PARK et de la densité de lampadaires (`lampLevel`). */
+  edgeFlags?: Uint8Array;
+  /** Niveau de vigilance (0 à 4) de jour et de nuit, VIGILANCE_UNKNOWN sans données officielles. */
   edgeVigilanceDay: Uint8Array;
   edgeVigilanceNight: Uint8Array;
   /** true pour les grandes rues (primaire à tertiaire, rue piétonne). */
@@ -50,12 +52,50 @@ export interface NavGraph {
   /** Nom de la rue ou -1. */
   edgeName: Int32Array;
   names: string[];
-  /** Géométrie de chaque tronçon, sommets de départ et d'arrivée compris. */
-  edgeGeometry: LatLng[][];
+  /**
+   * Points intermédiaires de tous les tronçons, en 1e-5 degré [lat, lng, lat, lng…] : ceux du tronçon e vont de
+   * geomOffset[e] à geomOffset[e + 1]. Tableaux typés, car un réseau de grande ville compte des millions de points.
+   */
+  geomCoords: Int32Array;
+  geomOffset: Int32Array;
   /** Liste d'adjacence (CSR) : voisins du sommet n dans adjEdge[adjOffset[n] .. adjOffset[n+1]]. */
   adjOffset: Int32Array;
   adjEdge: Int32Array;
 }
+
+export const LIT_NO = 0;
+export const LIT_YES = 1;
+export const LIT_UNKNOWN = 2;
+export const VIGILANCE_UNKNOWN = 255;
+/** Route rapide (70 km/h ou plus) sans trottoir. */
+export const EDGE_FAST_ROAD = 4;
+/** Parc, cimetière ou passage fermé la nuit : jamais emprunté la nuit. */
+export const EDGE_CLOSED_AT_NIGHT = 8;
+/** Parc dont les horaires ne sont pas connus. */
+export const EDGE_IN_PARK = 16;
+
+/**
+ * Densité de lampadaires le long d'une rue éclairée : 0 non mesurée, puis une marche tous les
+ * 1,5 lampadaire pour 100 m, de 1 (moins de 1,5) à 7 (9 ou plus). Les deux trottoirs comptent.
+ */
+export const lampLevel = (g: NavGraph, e: number) => (g.edgeFlags ? g.edgeFlags[e] >> 5 : 0);
+/** Risque ajouté la nuit dans une rue éclairée, selon la densité de lampadaires. */
+const lampRisk = (level: number) => (level === 0 ? 0.3 : 0.1 * (7 - level));
+
+/** Géométrie d'un tronçon, sommets de départ et d'arrivée compris. */
+export function edgeGeometry(g: NavGraph, e: number): LatLng[] {
+  const out: LatLng[] = [{ lat: g.nodeLat[g.edgeFrom[e]], lng: g.nodeLng[g.edgeFrom[e]] }];
+  for (let i = g.geomOffset[e]; i < g.geomOffset[e + 1]; i += 2) {
+    out.push({ lat: g.geomCoords[i] / 1e5, lng: g.geomCoords[i + 1] / 1e5 });
+  }
+  out.push({ lat: g.nodeLat[g.edgeTo[e]], lng: g.nodeLng[g.edgeTo[e]] });
+  return out;
+}
+
+const hasFlag = (g: NavGraph, e: number, flag: number) => g.edgeFlags !== undefined && (g.edgeFlags[e] & flag) !== 0;
+
+/** true si le tronçon est ouvert à cette heure. */
+export const edgeOpen = (g: NavGraph, e: number, night: boolean) => !night || !hasFlag(g, e, EDGE_CLOSED_AT_NIGHT);
 
 /** Construit la liste d'adjacence (les rues sont à double sens pour un piéton). */
 export function buildAdjacency(nodeCount: number, edgeFrom: Int32Array, edgeTo: Int32Array) {
@@ -76,17 +116,26 @@ export function buildAdjacency(nodeCount: number, edgeFrom: Int32Array, edgeTo: 
 }
 
 /**
- * Risque d'un tronçon, de 0 (rue sûre) à ~2.
- * - vigilance de la cellule traversée : 0,2 par niveau ;
- * - la nuit, rue non éclairée : +0,6 ;
- * - rue peu fréquentée : jusqu'à +0,4 ;
- * - caméras : -0,03 par caméra, 3 au plus (effet faible, d'après la littérature).
+ * Risque d'un tronçon, de 0 (rue sûre) à ~2,9.
+ * - vigilance de la cellule traversée : 0,2 par niveau (0,3 sans données : ni sûre, ni signalée) ;
+ * - la nuit, éclairage : de 0 (9 lampadaires ou plus pour 100 m) à +0,6 (moins de 1,5), +0,3 si la rue est éclairée
+ *   sans que les lampadaires soient comptés, +0,7 si l'éclairage n'est pas renseigné, +1 sans éclairage ;
+ * - la nuit, parc aux horaires inconnus : +0,2 ;
+ * - route rapide sans trottoir : +0,5, de jour comme de nuit ;
+ * - type de rue, faute de comptages de passants : jusqu'à +0,15 pour une voie sans doute déserte ;
+ * - caméras : +0,36 sans caméra connue, 0,12 de moins par caméra, 3 au plus.
  */
 export function edgeRisk(g: NavGraph, e: number, night: boolean): number {
   const vig = night ? g.edgeVigilanceNight[e] : g.edgeVigilanceDay[e];
-  let r = 0.2 * vig + 0.4 * (1 - g.edgeFootfall[e]) - 0.03 * Math.min(3, g.edgeCameras[e]);
-  if (night && !g.edgeLit[e]) r += 0.6;
-  return Math.max(0, r);
+  let r = (vig === VIGILANCE_UNKNOWN ? 0.3 : 0.2 * vig) + 0.15 * (1 - g.edgeFootfall[e]) + 0.12 * (3 - Math.min(3, g.edgeCameras[e]));
+  if (night) {
+    if (g.edgeLit[e] === LIT_NO) r += 1;
+    else if (g.edgeLit[e] === LIT_UNKNOWN) r += 0.7;
+    else r += lampRisk(lampLevel(g, e));
+    if (hasFlag(g, e, EDGE_IN_PARK)) r += 0.2;
+  }
+  if (hasFlag(g, e, EDGE_FAST_ROAD)) r += 0.5;
+  return r;
 }
 
 class MinHeap {
@@ -147,7 +196,7 @@ export interface EdgeSnap {
 
 /** Projette un point sur un tronçon. */
 export function snapToEdge(g: NavGraph, edge: number, p: LatLng): EdgeSnap {
-  const geom = g.edgeGeometry[edge];
+  const geom = edgeGeometry(g, edge);
   const cos = Math.cos((p.lat * Math.PI) / 180);
   let best: EdgeSnap = { edge, t: 0, point: geom[0], distance: distanceMeters(p, geom[0]) };
   let bestAlong = 0;
@@ -173,9 +222,10 @@ export function snapToEdge(g: NavGraph, edge: number, p: LatLng): EdgeSnap {
 }
 
 /** Rue la plus proche d'un point (recherche linéaire ; le serveur utilise un index spatial). */
-export function nearestEdge(g: NavGraph, p: LatLng): EdgeSnap {
+export function nearestEdge(g: NavGraph, p: LatLng, night = false): EdgeSnap {
   let best: EdgeSnap | null = null;
   for (let e = 0; e < g.edgeFrom.length; e++) {
+    if (!edgeOpen(g, e, night)) continue;
     const s = snapToEdge(g, e, p);
     if (!best || s.distance < best.distance) best = s;
   }
@@ -199,7 +249,7 @@ export function shortestPath(g: NavGraph, start: EdgeSnap, end: EdgeSnap, alpha:
   const prevEdge = new Int32Array(n).fill(-1);
   const closed = new Uint8Array(n);
   const h = (v: number) => distanceMeters({ lat: g.nodeLat[v], lng: g.nodeLng[v] }, end.point);
-  const edgeCost = (e: number) => g.edgeLength[e] * (1 + alpha * edgeRisk(g, e, night));
+  const edgeCost = (e: number) => (edgeOpen(g, e, night) ? g.edgeLength[e] * (1 + alpha * edgeRisk(g, e, night)) : Infinity);
   const heap = new MinHeap();
   const seed = (v: number, c: number) => {
     if (c >= cost[v]) return;
@@ -219,9 +269,8 @@ export function shortestPath(g: NavGraph, start: EdgeSnap, end: EdgeSnap, alpha:
     if (key >= best) break;
     if (closed[v]) continue;
     closed[v] = 1;
-    for (const [node, t] of [[g.edgeFrom[end.edge], end.t], [g.edgeTo[end.edge], 1 - end.t]]) {
-      if (v === node && cost[v] + endCost * t < best) [best, bestNode] = [cost[v] + endCost * t, v];
-    }
+    if (v === g.edgeFrom[end.edge] && cost[v] + endCost * end.t < best) [best, bestNode] = [cost[v] + endCost * end.t, v];
+    if (v === g.edgeTo[end.edge] && cost[v] + endCost * (1 - end.t) < best) [best, bestNode] = [cost[v] + endCost * (1 - end.t), v];
     for (let i = g.adjOffset[v]; i < g.adjOffset[v + 1]; i++) {
       const e = g.adjEdge[i];
       const w = g.edgeFrom[e] === v ? g.edgeTo[e] : g.edgeFrom[e];
@@ -253,7 +302,7 @@ export function shortestPath(g: NavGraph, start: EdgeSnap, end: EdgeSnap, alpha:
 
 /** Géométrie d'une portion de tronçon, dans le sens de la marche. */
 function partGeometry(g: NavGraph, { edge, t0, t1 }: PathPart): LatLng[] {
-  const geom = g.edgeGeometry[edge];
+  const geom = edgeGeometry(g, edge);
   const cumulative = [0];
   for (let i = 1; i < geom.length; i++) cumulative.push(cumulative[i - 1] + distanceMeters(geom[i - 1], geom[i]));
   const total = cumulative[geom.length - 1];
@@ -281,8 +330,12 @@ export interface PlannedRoute {
   lengthMeters: number;
   durationMinutes: number;
   positions: LatLng[];
-  /** Part de la longueur éclairée (0 à 1). */
+  /** Part de la longueur dont on sait qu'elle est éclairée (0 à 1). */
   litShare: number;
+  /** Part de la longueur dont l'éclairage n'est pas renseigné. */
+  litUnknownShare: number;
+  /** Longueur sur des routes rapides sans trottoir, en mètres. */
+  fastRoadMeters: number;
   /** Part de la longueur sur de grandes rues. */
   mainStreetShare: number;
   /** Caméras connues le long du trajet. */
@@ -304,10 +357,10 @@ export function planRoutes(
   from: LatLng,
   to: LatLng,
   night: boolean,
-  snap: (g: NavGraph, p: LatLng) => EdgeSnap = nearestEdge,
+  snap: (g: NavGraph, p: LatLng, night: boolean) => EdgeSnap = nearestEdge,
 ): PlannedRoute[] {
-  const a = snap(g, from);
-  const b = snap(g, to);
+  const a = snap(g, from, night);
+  const b = snap(g, to, night);
   const keyOf = (parts: PathPart[]) => parts.map((p) => `${p.edge}:${p.t1 >= p.t0 ? 1 : 0}`).join(",");
   const routes: PlannedRoute[] = [];
   for (const profile of ["rapide", "equilibre", "recommande"] as RouteProfile[]) {
@@ -337,6 +390,8 @@ function describe(g: NavGraph, path: PathPart[], profile: RouteProfile, night: b
   const guidance: GuidancePart[] = [];
   let length = 0;
   let lit = 0;
+  let litUnknown = 0;
+  let fastRoad = 0;
   let main = 0;
   const cameraIds = new Set<number>();
   let scoreSum = 0;
@@ -355,11 +410,13 @@ function describe(g: NavGraph, path: PathPart[], profile: RouteProfile, night: b
     });
     const len = g.edgeLength[e] * Math.abs(part.t1 - part.t0);
     length += len;
-    if (g.edgeLit[e]) lit += len;
+    if (g.edgeLit[e] === LIT_YES) lit += len;
+    else if (g.edgeLit[e] === LIT_UNKNOWN) litUnknown += len;
+    if (hasFlag(g, e, EDGE_FAST_ROAD)) fastRoad += len;
     if (g.edgeMainStreet[e]) main += len;
-    for (const id of g.edgeCameraIds?.[e] ?? []) cameraIds.add(id);
+    for (const id of g.edgeCameraIds?.get(e) ?? []) cameraIds.add(id);
     const risk = edgeRisk(g, e, night);
-    scoreSum += len * Math.max(0, 100 - 45 * risk);
+    scoreSum += len * Math.max(0, 100 - 35 * risk);
     if (len >= 20 && risk > worstRisk) {
       worstPart = { part, geometry, length: len };
       worstRisk = risk;
@@ -368,18 +425,25 @@ function describe(g: NavGraph, path: PathPart[], profile: RouteProfile, night: b
   const cameras = cameraIds.size;
   const share = (x: number) => (length > 0 ? Math.round((x / length) * 100) / 100 : 0);
   const reasons: string[] = [];
-  if (night) reasons.push(`${Math.round(share(lit) * 100)} % du trajet éclairé`);
+  if (night) {
+    if (share(litUnknown) < 1) reasons.push(`${Math.round(share(lit) * 100)} % du trajet éclairé`);
+    if (share(litUnknown) >= 0.05) reasons.push(`Éclairage non renseigné sur ${Math.round(share(litUnknown) * 100)} % du trajet`);
+  }
+  if (fastRoad >= 20) reasons.push(`${Math.round(fastRoad)} m sur une route rapide sans trottoir`);
   reasons.push(`${Math.round(share(main) * 100)} % sur de grandes rues fréquentées`);
   if (cameras > 0) reasons.push(`${cameras} caméra${cameras > 1 ? "s" : ""} connue${cameras > 1 ? "s" : ""} sur le trajet`);
 
   let worst: PlannedRoute["worst"] = null;
-  if (worstPart && worstRisk >= 0.5) {
+  if (worstPart && worstRisk >= 1) {
     const worstE = worstPart.part.edge;
     const why: string[] = [];
-    if (night && !g.edgeLit[worstE]) why.push("peu éclairé");
+    if (hasFlag(g, worstE, EDGE_FAST_ROAD)) why.push("route rapide sans trottoir");
+    if (night && g.edgeLit[worstE] === LIT_NO) why.push("peu éclairé");
+    if (night && g.edgeLit[worstE] === LIT_UNKNOWN) why.push("éclairage non renseigné");
+    if (night && g.edgeLit[worstE] === LIT_YES && [1, 2].includes(lampLevel(g, worstE))) why.push("lampadaires espacés");
     if (g.edgeFootfall[worstE] < 0.35) why.push("peu fréquenté");
     const vig = night ? g.edgeVigilanceNight[worstE] : g.edgeVigilanceDay[worstE];
-    if (vig >= 3) why.push("vigilance élevée");
+    if (vig >= 3 && vig !== VIGILANCE_UNKNOWN) why.push("vigilance élevée");
     worst = {
       name: g.edgeName[worstE] >= 0 ? g.names[g.edgeName[worstE]] : null,
       lengthMeters: Math.round(worstPart.length),
@@ -395,6 +459,8 @@ function describe(g: NavGraph, path: PathPart[], profile: RouteProfile, night: b
     durationMinutes: Math.max(1, Math.round(length / WALK_SPEED_M_PER_MIN)),
     positions,
     litShare: share(lit),
+    litUnknownShare: share(litUnknown),
+    fastRoadMeters: Math.round(fastRoad),
     mainStreetShare: share(main),
     cameras,
     safetyScore: length > 0 ? Math.round(scoreSum / length) : 100,

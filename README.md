@@ -7,7 +7,7 @@ Application de sécurité pour les femmes, les voyageurs et toute personne qui s
 - **SOS et entraide** : une alerte prévient les contacts et les **Gardiens** à proximité (personnes inscrites pour aider).
 - **Abonnement et récompenses** : une partie des abonnements finance un fonds. Un Gardien est récompensé uniquement si **une plainte a été déposée** et que **l'auteur a été retrouvé**.
 
-> Statut : prototype (v0.1). Les zones de vigilance couvrent toute la France avec des données réelles (statistiques SSMSI, Sirene, arrêts de transport, éclairage) ; les trajets couvrent Marseille (OpenStreetMap). Aucun signalement fictif : la liste est vide au démarrage.
+> Statut : prototype (v0.1). Les zones de vigilance couvrent toute la France avec des données réelles (statistiques SSMSI, Sirene, arrêts de transport, éclairage) ; les trajets aussi, une fois le réseau de rues installé (`RUES_DIR`, voir docs/NAVIGATION.md ; sinon Marseille). Aucun signalement fictif : la liste est vide au démarrage.
 
 ## Structure
 
@@ -44,7 +44,7 @@ Sur un téléphone (même Wi-Fi que l'ordinateur), l'app trouve toute seule l'ad
 |---|---|---|
 | GET | `/vigilance?south=&west=&north=&east=&night=` | Niveaux de vigilance sur la grille H3 (toute la France) |
 | GET / POST | `/incidents` | Lire ou créer un signalement |
-| GET | `/itineraires?from=lat,lng&to=lat,lng&night=true` | 3 itinéraires à pied sur les rues de Marseille (OSM) |
+| GET | `/itineraires?from=lat,lng&to=lat,lng&night=true` | 3 itinéraires à pied sur les rues de France (OSM) |
 | GET | `/plans` | Offres d'abonnement |
 | POST | `/alerts` | Déclencher un SOS |
 | POST | `/alerts/:id/respond` | Un Gardien prend en charge l'alerte |
@@ -58,6 +58,7 @@ Sur un téléphone (même Wi-Fi que l'ordinateur), l'app trouve toute seule l'ad
 - [Feuille de route](docs/ROADMAP.md)
 - [Niveaux de vigilance](docs/VIGILANCE.md)
 - [Navigation sûre](docs/NAVIGATION.md)
+- [Vérification des trajets](docs/VERIFICATION-TRAJETS.md)
 - [Tester sur téléphone](docs/TESTER-SUR-TELEPHONE.md)
 - [Style de l'app (façon Kamto)](docs/DESIGN.md)
 - [Abonnements et récompenses](docs/ABONNEMENT-RECOMPENSES.md)
