@@ -123,8 +123,8 @@ describe("alerte", () => {
     const p = await newPerson();
     const g = await newGuardian();
     await p.post("/alertes", { position: VICTIM, accuracy: 5 });
-    expect((await g.at(250)).alert).toBeNull();
-    wait(120_000); // l'alerte s'étend, mais ce Gardien a choisi de ne pas aller plus loin
+    expect((await g.at(560)).alert).toBeNull();
+    // Ce Gardien a choisi de ne pas aller plus loin que 200 m.
     await g.put("/moi/disponibilite", { radiusMeters: 200 });
     expect((await g.at(250)).alert).toBeNull();
     expect((await g.at(150)).alert).not.toBeNull();
@@ -165,7 +165,7 @@ describe("ouverture des alertes", () => {
     service = new GuardianService({ demo: false, activeSubscribers: () => 0 });
     app = createApp(store, { guardians: service });
     const p = await newPerson();
-    expect((await request(app).get("/entraide/statut")).body).toEqual({ alerts: "ferme", maxMeters: 300 });
+    expect((await request(app).get("/entraide/statut")).body).toEqual({ alerts: "ferme", maxMeters: 500 });
     expect((await p.post("/alertes", { position: VICTIM })).status).toBe(403);
     expect(service.alerts).toHaveLength(0);
   });
@@ -322,21 +322,51 @@ describe("notifications", () => {
     start({ push: { send: async (pushes) => (sent.push(...pushes), pushes.map(() => answer)) } });
   });
 
-  it("prévient les plus proches, puis de plus loin si personne ne répond, une seule fois chacun", async () => {
+  it("prévient les Gardiens à moins de 500 m, une seule fois, et jamais plus loin", async () => {
     const p = await newPerson();
     await withPush(1, 150);
-    await withPush(2, 260);
-    const near = await withPush(3, 260);
+    await withPush(2, 480);
+    const near = await withPush(3, 480);
     await near.put("/moi/disponibilite", { radiusMeters: 200 });
-    await withPush(4, 370);
+    await withPush(4, 570);
     await p.post("/alertes", { position: VICTIM, accuracy: 5 });
     await service.sendPushes();
     expect(sent[0]).toMatchObject({ token: TOKEN(1), title: "TEST · Quelqu'un a besoin d'aide", urgent: true });
     expect(JSON.stringify(sent)).not.toMatch(/Inès|43\.|5\.3/);
-    sent = [];
-    expect(await pass(29_000)).toEqual([]);
-    expect(await pass(1_000)).toEqual(["2 TEST · Quelqu'un a besoin d'aide"]);
+    expect(titles()).toEqual(["1 TEST · Quelqu'un a besoin d'aide", "2 TEST · Quelqu'un a besoin d'aide"]);
     expect(await pass(60_000)).toEqual([]);
+    expect(await pass(10 * 60_000)).toEqual([]);
+  });
+
+  it("contacte les 3 plus proches, puis les suivants après 1 minute, et le suivant dès un refus", async () => {
+    const alerted = (n: number) => `${n} TEST · Quelqu'un a besoin d'aide`;
+    const p = await newPerson();
+    const g: Awaited<ReturnType<typeof withPush>>[] = [];
+    // Inscrits dans le désordre : seul l'éloignement compte.
+    for (const [n, meters] of [[1, 450], [2, 100], [3, 400], [4, 200], [5, 350], [6, 300], [7, 480]]) g[n] = await withPush(n, meters);
+    const { id } = (await p.post("/alertes", { position: VICTIM, accuracy: 5 })).body;
+    expect(await pass()).toEqual([alerted(2), alerted(4), alerted(6)]);
+    // Ceux qui attendent leur tour ne voient rien, même app ouverte.
+    expect((await g[5].at(350)).alert).toBeNull();
+    expect((await g[5].post(`/moi/alertes/${id}/accepter`)).status).toBe(409);
+    await g[4].post(`/moi/alertes/${id}/refuser`);
+    await service.sendPushes();
+    expect(titles()).toEqual([alerted(5)]);
+    expect(await pass(59_000)).toEqual([]);
+    expect(await pass(1_000)).toEqual([alerted(3), alerted(1), alerted(7)]);
+    // Un Gardien du premier groupe peut encore accepter.
+    expect((await g[6].post(`/moi/alertes/${id}/accepter`)).body.alert.phase).toBe("attente");
+    expect(await pass(10_000)).toEqual(["6 TEST · Tu es retenu"]);
+  });
+
+  it("remplace un Gardien contacté qui se met en pause", async () => {
+    const p = await newPerson();
+    const g = [await withPush(1, 100), await withPush(2, 150), await withPush(3, 200)];
+    await withPush(4, 250);
+    await p.post("/alertes", { position: VICTIM, accuracy: 5 });
+    expect(await pass()).toHaveLength(3);
+    await g[1].put("/moi/disponibilite", { available: false });
+    expect(await pass()).toEqual(["4 TEST · Quelqu'un a besoin d'aide"]);
   });
 
   it("dit qui est retenu, qui ne l'est pas, et quand c'est terminé", async () => {
@@ -368,15 +398,15 @@ describe("notifications", () => {
 
   it("n'écarte pas un Gardien proche à cause d'un GPS imprécis, et le prévient s'il se rapproche", async () => {
     const p = await newPerson();
-    const g = await withPush(1, 320);
+    const g = await withPush(1, 520);
     await p.post("/alertes", { position: VICTIM, accuracy: 5 });
     expect(await pass(30_000)).toEqual([]);
-    await g.at(270);
+    await g.at(470);
     expect(await pass()).toEqual(["1 TEST · Quelqu'un a besoin d'aide"]);
-    const blurred = await withPush(2, 330);
-    await blurred.at(330, 5);
-    await blurred.at(372, 5);
-    await blurred.at(330, 45);
+    const blurred = await withPush(2, 530);
+    await blurred.at(530, 5);
+    await blurred.at(572, 5);
+    await blurred.at(530, 45);
     expect(await pass()).toEqual(["2 TEST · Quelqu'un a besoin d'aide"]);
   });
 
@@ -385,7 +415,7 @@ describe("notifications", () => {
     const g = await newGuardian();
     await p.post("/alertes", { position: VICTIM, accuracy: 5 });
     for (let i = 0; i < 20; i++) await g.at(2_000 - i * 50); // loin de la zone : rien à apprendre, donc pas compté
-    for (let i = 0; i < 12; i++) expect((await g.at(i % 2 ? 400 : 460)).alert).toBeNull();
+    for (let i = 0; i < 12; i++) expect((await g.at(i % 2 ? 560 : 620)).alert).toBeNull();
     expect((await g.at(100)).alert).toBeNull();
   });
 

@@ -1,14 +1,16 @@
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import {
   ALERT_EXPIRY_MS,
+  ALERT_RADIUS_METERS,
   CODE_WORDS,
+  CONTACT_COUNT,
+  CONTACT_WAIT_MS,
   DEFAULT_REWARD_CONTEXT,
   FUZZY_RADIUS_METERS,
   GUARDIAN_SILENCE_MS,
   ON_SITE_METERS,
   POSITION_MAX_AGE_MS,
   RADIUS_CHOICES,
-  REACH_STEPS,
   SELECTION_WINDOW_MS,
   SUBSCRIPTION_PLANS,
   WALK_SPEED_M_PER_MIN,
@@ -23,7 +25,6 @@ import {
   parisHour,
   parisMonth,
   periodEnd,
-  reachMeters,
   type LatLng,
   type Proof,
   type RewardClaim,
@@ -92,12 +93,10 @@ export interface HelpAlert {
   openedAt: string;
   candidates: { guardianId: string; at: string }[];
   refusedBy: string[];
-  /** Gardiens déjà prévenus par notification depuis la dernière ouverture. */
-  notified: string[];
-  /** Gardiens à qui l'alerte est proposée. */
-  offeredTo: string[];
-  /** Dernier contrôle de distance de chaque Gardien écarté. */
-  checks: Record<string, { from: LatLng; to: LatLng; reach: number; count: number }>;
+  /** Gardiens contactés, dans l'ordre. */
+  offers: { guardianId: string; at: string }[];
+  /** Dernier contrôle de distance de chaque Gardien. */
+  checks: Record<string, { from: LatLng; to: LatLng; reach: number; count: number; inReach: boolean }>;
   guardianId: string | null;
   codeWord: string | null;
   guardianSeenAt: string | null;
@@ -118,19 +117,18 @@ const UNANSWERED_RETENTION_MS = 62 * 24 * 60 * 60_000;
 const TEST_PREFIX = "TEST · ";
 const MAX_PUSH_ATTEMPTS = 5;
 /**
- * La distance se mesure depuis la vraie position : à 300 m, la zone approximative serait trop imprécise.
+ * La distance se mesure depuis la vraie position : à cette échelle, la zone approximative serait trop imprécise.
  * Répondre depuis beaucoup d'endroits permettrait alors de retrouver la personne. Un Gardien écarté n'est donc
  * contrôlé à nouveau que si quelqu'un s'est déplacé, et un nombre limité de fois.
  */
 const RECHECK_METERS = 40;
 const MAX_CHECKS = 12;
 /** Au-delà de cette distance de la zone approximative, rien n'est proposé, et une alerte déjà proposée disparaît. */
-const LEFT_METERS = 600;
-/** Délai au bout duquel on dit à la personne que personne ne répond. Plus long que la dernière étape. */
+const LEFT_METERS = ALERT_RADIUS_METERS + 2 * FUZZY_RADIUS_METERS;
+/** Délai au bout duquel on dit à la personne que personne ne répond. */
 const NO_ANSWER_MS = 60_000;
 /** Le temps d'arrivée ne change qu'une fois par minute : plus souvent, il aiderait à situer le Gardien. */
 const ETA_REFRESH_MS = 60_000;
-const LAST_STEP = REACH_STEPS[REACH_STEPS.length - 1];
 
 export interface ServiceOptions {
   demo: boolean;
@@ -177,8 +175,11 @@ export class GuardianService {
       if (kind === "personne") this.persons.set(id, value as Person);
       else if (kind === "gardien") this.guardians.set(id, value as Guardian);
       else if (kind === "jeton") this.tokens.set(id, value as TokenOwner);
-      // Les notifications en attente sont perdues à l'arrêt : mieux vaut prévenir deux fois que pas du tout.
-      else this.alerts.push({ ...(value as HelpAlert), notified: [] });
+      else {
+        const alert = value as HelpAlert;
+        // Les notifications en attente sont perdues à l'arrêt : mieux vaut contacter deux fois que pas du tout.
+        this.alerts.push({ ...alert, checks: {}, offers: alert.candidates.length > 0 ? (alert.offers ?? []) : [] });
+      }
     }
     this.alerts.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
@@ -311,8 +312,7 @@ export class GuardianService {
       openedAt: this.now().toISOString(),
       candidates: [],
       refusedBy: [],
-      notified: [],
-      offeredTo: [],
+      offers: [],
       checks: {},
       guardianId: null,
       codeWord: null,
@@ -327,7 +327,7 @@ export class GuardianService {
       complaintFiled: false,
     };
     this.alerts.push(alert);
-    this.announce(alert);
+    this.contactNearest(alert);
     return alert;
   }
 
@@ -486,38 +486,58 @@ export class GuardianService {
     return this.guardianState(g);
   }
 
-  /** Sans réponse, l'alerte s'étend. Après le départ d'un Gardien, elle garde la distance déjà atteinte. */
-  private reach(a: HelpAlert) {
-    return reachMeters(this.now().getTime() - Date.parse(a.createdAt));
-  }
-
-  private canSee(g: Guardian, a: HelpAlert) {
+  /** Peut répondre à cette alerte, sans parler de distance. */
+  private canAnswer(g: Guardian, a: HelpAlert): boolean {
     return (
       a.status === "ouverte" &&
       g.available &&
       this.isReady(g) &&
       g.position !== null &&
       !a.refusedBy.includes(g.id) &&
+      !this.activeFor(g.id) &&
       isWithinHours(parisHour(this.now()), g.hours) &&
-      this.isOffered(g, g.position, a)
+      distanceMeters(g.position, a.fuzzy!) <= LEFT_METERS
     );
   }
 
-  /** L'alerte est-elle proposée à ce Gardien ? Une fois proposée, elle le reste : approcher n'apprend rien de plus. */
-  private isOffered(g: Guardian, from: LatLng, a: HelpAlert) {
-    if (distanceMeters(from, a.fuzzy!) > LEFT_METERS) return false;
-    if (a.offeredTo.includes(g.id)) return true;
-    const to = a.position!;
-    const reach = Math.min(g.radiusMeters, this.reach(a));
+  /** L'alerte lui a été proposée. Elle le reste après l'appel aux suivants : il peut encore accepter. */
+  private canSee(g: Guardian, a: HelpAlert) {
+    return a.offers.some((o) => o.guardianId === g.id) && this.canAnswer(g, a);
+  }
+
+  private isInReach(g: Guardian, a: HelpAlert): boolean {
+    const [from, to] = [g.position!, a.position!];
+    const reach = Math.min(g.radiusMeters, ALERT_RADIUS_METERS);
     const last = a.checks[g.id];
-    if (last?.reach === reach && distanceMeters(last.from, from) < RECHECK_METERS && distanceMeters(last.to, to) < RECHECK_METERS) return false;
+    if (last?.reach === reach && distanceMeters(last.from, from) < RECHECK_METERS && distanceMeters(last.to, to) < RECHECK_METERS) return last.inReach;
     const count = (last?.count ?? 0) + 1;
     if (count > MAX_CHECKS) return false;
-    a.checks[g.id] = { from, to, reach, count };
-    if (!isWithinReach(distanceMeters(from, to), reach, g.accuracy, a.accuracy)) return false;
-    a.offeredTo.push(g.id);
-    delete a.checks[g.id];
-    return true;
+    const inReach = isWithinReach(distanceMeters(from, to), reach, g.accuracy, a.accuracy);
+    a.checks[g.id] = { from, to, reach, count, inReach };
+    return inReach;
+  }
+
+  /**
+   * Contacte les Gardiens les plus proches, CONTACT_COUNT à la fois. Une place se libère quand un Gardien
+   * refuse, n'est plus disponible, ou n'a pas répondu à temps.
+   */
+  private contactNearest(a: HelpAlert) {
+    const now = this.now();
+    const waiting = a.offers.filter((o) => {
+      const g = this.guardians.get(o.guardianId);
+      return g && this.canAnswer(g, a) && now.getTime() - Date.parse(o.at) < CONTACT_WAIT_MS;
+    });
+    const places = CONTACT_COUNT - waiting.length;
+    if (places <= 0) return;
+    const next = [...this.guardians.values()]
+      .filter((g) => !a.offers.some((o) => o.guardianId === g.id) && this.canAnswer(g, a) && this.isInReach(g, a))
+      .sort((x, y) => distanceMeters(x.position!, a.position!) - distanceMeters(y.position!, a.position!))
+      .slice(0, places);
+    for (const g of next) {
+      a.offers.push({ guardianId: g.id, at: now.toISOString() });
+      // Le texte s'affiche sur un écran verrouillé : il ne contient ni prénom, ni lieu.
+      this.notify(g.id, a, "Quelqu'un a besoin d'aide", `À moins de ${ALERT_RADIUS_METERS} m de toi. Ouvre l'app pour répondre.`, true, () => this.canSee(g, a));
+    }
   }
 
   guardianState(g: Guardian) {
@@ -535,7 +555,7 @@ export class GuardianService {
             phase: seen.candidates.some((c) => c.guardianId === g.id) ? ("attente" as const) : ("proposee" as const),
             createdAt: seen.createdAt,
             zone: { center: seen.fuzzy!, radiusMeters: FUZZY_RADIUS_METERS },
-            withinMeters: LAST_STEP.meters,
+            withinMeters: ALERT_RADIUS_METERS,
           }
         : null,
       testimonyDue: due ? this.historyView(due) : null,
@@ -571,6 +591,7 @@ export class GuardianService {
     if (alert) {
       alert.candidates = alert.candidates.filter((c) => c.guardianId !== g.id);
       if (!alert.refusedBy.includes(g.id)) alert.refusedBy.push(g.id);
+      this.tick(); // contacte le suivant sans attendre
     }
     return this.guardianState(g);
   }
@@ -749,18 +770,6 @@ export class GuardianService {
     this.outbox.push({ guardianId, message: { title: TEST_PREFIX + title, body, urgent, alertId: alert.id }, attempts: 0, notBefore: 0, stillTrue });
   }
 
-  /**
-   * Prévient une fois chaque Gardien à qui l'alerte est proposée. Le texte s'affiche sur un écran
-   * verrouillé : il ne contient ni prénom, ni lieu.
-   */
-  private announce(a: HelpAlert) {
-    for (const g of this.guardians.values()) {
-      if (this.activeFor(g.id) || !this.canSee(g, a) || !g.pushToken || a.notified.includes(g.id)) continue;
-      a.notified.push(g.id);
-      this.notify(g.id, a, "Quelqu'un a besoin d'aide", `À moins de ${LAST_STEP.meters} m de toi. Ouvre l'app pour répondre.`, true, () => a.status === "ouverte" && this.canSee(g, a));
-    }
-  }
-
   /** Envoie les notifications en attente. Appelé en boucle par le serveur ; un seul envoi à la fois. */
   async sendPushes() {
     const { push } = this.options;
@@ -794,7 +803,7 @@ export class GuardianService {
 
   // ---- Avancement dans le temps ----
 
-  /** Appelé à chaque lecture et en boucle par le serveur : élargit l'alerte, retient un Gardien, remplace un Gardien muet, ferme les alertes oubliées. */
+  /** Appelé à chaque lecture et en boucle par le serveur : prévient les Gardiens, retient un Gardien, remplace un Gardien muet, ferme les alertes oubliées. */
   tick() {
     const now = this.now().getTime();
     this.alerts = this.alerts.filter((a) => isActive(a) || a.guardianId || now - Date.parse(a.createdAt) < UNANSWERED_RETENTION_MS);
@@ -823,7 +832,7 @@ export class GuardianService {
         continue;
       }
       if (a.candidates.length === 0) {
-        this.announce(a);
+        this.contactNearest(a);
         continue;
       }
       if (now - Date.parse(a.candidates[0].at) < SELECTION_WINDOW_MS) continue;
@@ -845,7 +854,7 @@ export class GuardianService {
   }
 
   private reopen(a: HelpAlert) {
-    Object.assign(a, { status: "ouverte", guardianId: null, codeWord: null, guardianSeenAt: null, arrivedAt: null, eta: null, leftAt: null, candidates: [], notified: [], offeredTo: [], checks: {}, messages: [], deposits: [] });
+    Object.assign(a, { status: "ouverte", guardianId: null, codeWord: null, guardianSeenAt: null, arrivedAt: null, eta: null, leftAt: null, candidates: [], offers: [], checks: {}, messages: [], deposits: [] });
     a.openedAt = this.now().toISOString();
   }
 
@@ -858,8 +867,7 @@ export class GuardianService {
     a.fuzzy = null;
     a.messages = [];
     a.candidates = [];
-    a.notified = [];
-    a.offeredTo = [];
+    a.offers = [];
     a.checks = {};
     if (g && !g.available) forget(g);
   }

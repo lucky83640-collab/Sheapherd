@@ -20,6 +20,7 @@ export function SosSheet({ visible, onClose }: { visible: boolean; onClose: () =
   const [reporting, setReporting] = useState(false);
   // Ici et non dans la feuille : une alerte en cours continue d'être suivie quand on la referme.
   const help = useHelpAlert(visible);
+  const active = isActive(help.alert);
   const close = () => {
     setReporting(false);
     onClose();
@@ -27,6 +28,7 @@ export function SosSheet({ visible, onClose }: { visible: boolean; onClose: () =
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
+      {active && <PinnedCalls />}
       <ScrollView style={styles.sheet} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <Text style={styles.title}>{reporting ? "Signaler ici" : "Besoin d'aide ?"}</Text>
@@ -43,7 +45,7 @@ export function SosSheet({ visible, onClose }: { visible: boolean; onClose: () =
           <ReportForm />
         ) : (
           <>
-            <EmergencyCalls />
+            {!active && <EmergencyCalls />}
             <HelpPanel help={help} />
             <Subscription help={help} />
             <Pressable style={styles.report} onPress={() => setReporting(true)} accessibilityRole="button">
@@ -54,6 +56,31 @@ export function SosSheet({ visible, onClose }: { visible: boolean; onClose: () =
         )}
       </ScrollView>
     </Modal>
+  );
+}
+
+/** Pendant une alerte, les appels d'urgence restent en haut de l'écran, même quand on fait défiler ou qu'on écrit. */
+function PinnedCalls() {
+  const [error, setError] = useState<string | null>(null);
+  const call = (url: string, label: string, hint: string, fallback: string, wide?: boolean) => (
+    <Pressable
+      style={({ pressed }) => [styles.pinned, wide && styles.pinnedWide, pressed && styles.pressed]}
+      onPress={() => void Linking.openURL(url).catch(() => setError(fallback))}
+      accessibilityRole="button"
+      accessibilityLabel={hint}
+    >
+      <Text style={styles.pinnedText}>{label}</Text>
+    </Pressable>
+  );
+  return (
+    <View style={styles.pinnedBar}>
+      <View style={styles.row}>
+        {call("tel:17", "Appeler le 17", "Appeler le 17, police secours", "Impossible de lancer l'appel. Compose le 17.", true)}
+        {call("tel:112", "112", "Appeler le 112", "Impossible de lancer l'appel. Compose le 112.")}
+        {call("sms:114", "SMS 114", "Écrire un SMS au 114", "Impossible d'ouvrir les messages. Écris un SMS au 114.")}
+      </View>
+      {error && <Text style={styles.error}>{error}</Text>}
+    </View>
   );
 }
 
@@ -205,6 +232,10 @@ const styles = StyleSheet.create({
   title: { fontSize: 28, fontWeight: "700", color: colors.text },
   done: { fontSize: 17, fontWeight: "600", color: colors.primary },
   group: { gap: 10 },
+  pinnedBar: { backgroundColor: colors.surfaceMuted, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 6, gap: 8 },
+  pinned: { flex: 1, minHeight: 54, borderRadius: radius.button, backgroundColor: colors.danger, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
+  pinnedWide: { flex: 2 },
+  pinnedText: { color: "#FFFFFF", fontSize: 17, fontWeight: "700" },
   police: {
     flexDirection: "row",
     alignItems: "center",

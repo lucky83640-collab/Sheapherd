@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { z } from "zod";
-import { RADIUS_CHOICES, REACH_STEPS } from "@sheapherd/core";
+import { ALERT_RADIUS_METERS, RADIUS_CHOICES } from "@sheapherd/core";
 import { isExpoToken } from "./push.js";
 import { GuardianService, HttpError } from "./service.js";
 import { CHARTER, CHARTER_VERSION, LESSONS, passesTraining, publicQuestions } from "./training.js";
@@ -77,7 +77,7 @@ export function guardiansRouter(service: GuardianService, moderationToken?: stri
   });
 
   /** Dit à l'app principale si l'alerte est proposée, et sous quelle forme. */
-  r.get("/statut", (_req, res) => res.json({ alerts: service.acceptsAlerts ? "test" : "ferme", maxMeters: REACH_STEPS[REACH_STEPS.length - 1].meters }));
+  r.get("/statut", (_req, res) => res.json({ alerts: service.acceptsAlerts ? "test" : "ferme", maxMeters: ALERT_RADIUS_METERS }));
 
   // ---- Personne aidée ----
   r.post("/personnes", (req, res) => {

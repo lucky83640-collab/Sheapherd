@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, AppState, Linking, Platform } from "react-native";
 import type { GuardianApi, Profile } from "./api";
 import { setBackgroundTracking } from "./background";
+import { formatRadius } from "./geo";
 
 /**
  * Peut-on prévenir ce Gardien quand l'app n'est pas ouverte ?
@@ -87,14 +88,14 @@ export function useClosedAppAlerts(api: GuardianApi, profile: Profile, helping: 
     } else if (status === "a_activer") {
       Alert.alert(
         "Être prévenu sans ouvrir l'app ?",
-        "Il faut autoriser les notifications, puis la position sur « Toujours ». Seuls les Gardiens à moins de 300 m sont prévenus : quand tu es disponible, l'app envoie donc ta position précise, même fermée. Seule la dernière est gardée, 30 minutes au plus. Personne ne la voit. Cela use plus de batterie. En pause, l'app n'envoie rien.",
+        `Il faut autoriser les notifications, puis la position sur « Toujours ». Seuls les Gardiens à moins de ${formatRadius(Math.max(...profile.radiusChoices))} sont prévenus : quand tu es disponible, l'app envoie donc ta position précise, même fermée. Seule la dernière est gardée, 30 minutes au plus. Personne ne la voit. Cela use plus de batterie. En pause, l'app n'envoie rien.`,
         [
           { text: "Plus tard", style: "cancel" },
           { text: "Continuer", onPress: () => void ask() },
         ],
       );
     }
-  }, [status, ask]);
+  }, [status, ask, profile.radiusChoices]);
 
   return { status, propose };
 }

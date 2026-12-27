@@ -61,8 +61,8 @@ export function HelpPanel({ help }: { help: HelpAlertControl }) {
       <>
         <State
           tone="warning"
-          title={`Aucun Gardien ne répond à moins de ${help.maxMeters} m`}
-          text="Personne ne vient. En danger, appelle le 17 ou le 112. On cherche encore pendant quelques minutes."
+          title="Aucun Gardien n'a encore accepté"
+          text={`Personne ne vient pour l'instant. En danger, appelle le 17 ou le 112. On cherche encore à moins de ${help.maxMeters} m.`}
         />
         <Action title="Arrêter l'alerte" onPress={help.stop} busy={help.busy} />
       </>

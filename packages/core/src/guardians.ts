@@ -31,21 +31,17 @@ export function isWithinReach(distance: number, reach: number, accuracyA: number
 }
 
 /**
- * Sans réponse, l'alerte s'étend par étapes à des Gardiens plus éloignés. Jamais au-delà de 300 m
- * (décision d'Antoine, 27 déc. 2026). Seul endroit à modifier : le serveur et l'app s'y adaptent.
+ * Aucun Gardien n'est contacté au-delà de ce rayon (décision d'Antoine, 27 déc. 2026).
+ * Ces trois valeurs se changent seulement ici : le serveur et les apps s'y adaptent.
  */
-export const REACH_STEPS = [
-  { afterMs: 0, meters: 200 },
-  { afterMs: 30_000, meters: 300 },
-] as const;
+export const ALERT_RADIUS_METERS = 500;
+/** Nombre de Gardiens contactés à la fois, en commençant par les plus proches. */
+export const CONTACT_COUNT = 3;
+/** Sans réponse d'un Gardien après ce délai, le suivant est contacté. Un refus passe au suivant tout de suite. */
+export const CONTACT_WAIT_MS = 60_000;
 
-/** Distances maximales que chaque Gardien peut choisir. La plus grande est celle de départ. */
-export const RADIUS_CHOICES: readonly number[] = REACH_STEPS.map((step) => step.meters);
-
-/** Distance jusqu'à laquelle une alerte est proposée, selon le temps écoulé depuis son lancement. */
-export function reachMeters(elapsedMs: number): number {
-  return REACH_STEPS.reduce<number>((reach, step) => (elapsedMs >= step.afterMs ? step.meters : reach), REACH_STEPS[0].meters);
-}
+/** Distances maximales que chaque Gardien peut choisir. */
+export const RADIUS_CHOICES: readonly number[] = [200, 300, ALERT_RADIUS_METERS];
 
 /** Mots communs : courts, faciles à dire et à comprendre dans le bruit. */
 export const CODE_WORDS = [

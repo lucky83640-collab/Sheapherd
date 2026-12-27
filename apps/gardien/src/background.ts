@@ -7,7 +7,7 @@ import { session } from "./session";
 
 /**
  * Position envoyée quand l'app n'est pas à l'écran.
- * - Veille : disponible, sans alerte. Position précise, car on ne prévient que jusqu'à 300 m, mais envoyée peu souvent.
+ * - Veille : disponible, sans alerte. Position précise, car on ne prévient que les Gardiens proches, mais envoyée peu souvent.
  * - Aide : retenu et en route. Position envoyée souvent, pour calculer son temps d'arrivée et savoir quand il est sur place.
  * Rien ne tourne quand le Gardien n'est pas disponible.
  *

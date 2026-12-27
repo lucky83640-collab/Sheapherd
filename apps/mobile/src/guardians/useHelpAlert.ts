@@ -32,7 +32,7 @@ async function currentPosition(): Promise<Fix> {
  */
 export function useHelpAlert(visible: boolean) {
   const [open, setOpen] = useState<boolean | null>(null);
-  const [maxMeters, setMaxMeters] = useState(300);
+  const [maxMeters, setMaxMeters] = useState(500);
   const [alert, setAlert] = useState<HelpAlert | null>(null);
   const [lost, setLost] = useState(false);
   const [busy, setBusy] = useState(false);

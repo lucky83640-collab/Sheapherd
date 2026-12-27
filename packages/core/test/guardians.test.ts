@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FUZZY_RADIUS_METERS, alertPermission, distanceMeters, fuzzyCenter, isWithinHours, isWithinReach, nearestCandidate, parisMonth, reachMeters } from "../src/index.js";
+import { FUZZY_RADIUS_METERS, alertPermission, distanceMeters, fuzzyCenter, isWithinHours, isWithinReach, nearestCandidate, parisMonth } from "../src/index.js";
 
 const now = new Date("2026-12-26T12:00:00Z");
 const alert = (createdAt: string, complaintFiled: boolean, counted = true) => ({ createdAt, complaintFiled, counted });
@@ -30,14 +30,11 @@ describe("droit à une alerte", () => {
 });
 
 describe("position et disponibilité", () => {
-  it("étend l'alerte par étapes quand personne ne répond", () => {
-    expect([0, 29_999, 30_000, 600_000].map(reachMeters)).toEqual([200, 200, 300, 300]);
-  });
   it("tient compte de l'erreur du GPS, sans jamais dépasser 50 m de marge", () => {
-    expect(isWithinReach(320, 300, 5, 5)).toBe(false);
-    expect(isWithinReach(320, 300, 30, 10)).toBe(true);
-    expect(isWithinReach(345, 300, null, 5)).toBe(true);
-    expect(isWithinReach(360, 300, 500, 500)).toBe(false);
+    expect(isWithinReach(520, 500, 5, 5)).toBe(false);
+    expect(isWithinReach(520, 500, 30, 10)).toBe(true);
+    expect(isWithinReach(545, 500, null, 5)).toBe(true);
+    expect(isWithinReach(560, 500, 500, 500)).toBe(false);
   });
   it("la zone approximative contient toujours la vraie position", () => {
     const p = { lat: 43.2945, lng: 5.3845 };

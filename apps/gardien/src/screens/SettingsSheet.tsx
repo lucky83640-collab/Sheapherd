@@ -113,7 +113,7 @@ export function SettingsSheet({
         <Row icon="school" color={colors.primary} title="Revoir la formation" onPress={() => setView("formation")} />
       </Group>
       <Text style={text.small}>
-        Une alerte part d'abord des Gardiens les plus proches, puis s'étend jusqu'à la distance que tu as choisie.
+        Tu es prévenu dès qu'une alerte est lancée à moins de la distance que tu as choisie.
       </Text>
       <Text style={text.small}>
         Ta position précise est envoyée seulement quand tu es disponible ou en train d'aider, même app fermée si tu l'as autorisé. Le serveur garde
