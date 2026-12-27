@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Shepherd</title>
+<meta name="claude:search" content="Site de présentation de Shepherd, une application mobile de marche en ville. On compare deux trajets sur une vraie carte de nuit de Marseille, dont les lampadaires s'allument le long du chemin, on touche les zones de quatre villes pour lire leur niveau de vigilance, et on découvre l'espace SOS, les offres et les limites de l'app. Accueil bleu nuit, puis page claire et bleu iOS. Site vitrine, landing page, en français et en anglais.">
+<meta name="description" content="Shepherd aide à marcher en ville la nuit : des trajets par les rues éclairées et filmées, et le niveau de vigilance autour de toi, partout en France. En développement.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#contenu" data-t="skip">Aller au contenu</a>
+<header>
+  <a class="brand" href="#top"><img src="img/icone.png" alt="" width="36" height="36">Shepherd</a>
+  <nav aria-label="Menu" id="nav">
+    <a href="#trajets" data-t="n2">Trajets</a>
+    <a href="#zones" data-t="n1">Zones</a>
+    <a href="#sos">SOS</a>
+    <a href="#gardiens" data-t="n3">Gardiens</a>
+    <a href="#offres" data-t="n4">Offres</a>
+    <a href="#questions" data-t="n5">Questions</a>
+  </nav>
+  <button id="langue" type="button" lang="en" aria-label="Read this site in English">English</button>
+  <button id="menu" type="button" aria-expanded="false" aria-controls="nav" data-t="menu">Menu</button>
+</header>
+
+<main id="contenu">
+<section class="hero" id="top">
+  <svg id="svg1" viewBox="-60 -40 860 1030" role="img" aria-labelledby="alt1"><title id="alt1" data-t="alt1">Carte de nuit du centre de Marseille avec le trajet du Vieux-Port à la place Castellane, ses lampadaires allumés et ses caméras en violet</title></svg>
+  <div class="intro">
+    <h1 data-t="h1">La nuit, rentre par les rues éclairées.</h1>
+    <p class="lead" data-t="lead">Shepherd compare les trajets à pied et privilégie les rues avec des lampadaires et des caméras. Tu vois aussi le niveau de vigilance autour de toi, partout en France.</p>
+    <div class="panel">
+      <h2 data-t="p1">Essaie : du Vieux-Port à Castellane, à Marseille</h2>
+      <div id="choix" role="radiogroup" aria-label="Trajet"></div>
+      <p class="key"><i class="dot lamp"></i><span data-t="k1">Lampadaire</span><i class="dot cam"></i><span data-t="k2">Caméra</span></p>
+    </div>
+    <p class="status" data-t="status"><b>En développement.</b> L'app est testée sur iPhone et n'est pas encore sur l'App Store.</p>
+  </div>
+</section>
+
+<section class="blue band" id="trajets">
+  <div class="two">
+    <div>
+      <h2 data-t="t1">Une minute de plus, 31 lampadaires de plus</h2>
+      <p class="lead" data-t="t2">Le trajet le plus court n'est pas toujours celui que tu veux prendre à minuit. Shepherd en propose jusqu'à trois et te laisse choisir. Voici les deux trajets de la carte.</p>
+      <div id="duel"></div>
+    </div>
+    <figure>
+      <div class="phone"><img src="img/navigation.webp" width="720" height="1565" loading="lazy" alt="L'app guide à pied dans Marseille : « Pars par La Canebière », 19 minutes restantes" data-alt="a1"></div>
+    </figure>
+  </div>
+  <dl>
+    <div><dt data-t="c1">Les lampadaires</dt><dd data-t="c1d">Ils comptent le plus la nuit, rue par rue. En plein jour, ils ne comptent pas. Une rue dont l'éclairage est inconnu n'est jamais présentée comme éclairée.</dd></div>
+    <div><dt data-t="c2">Les caméras</dt><dd data-t="c2d">L'app connaît l'emplacement de celles de la voie publique, jamais leurs images.</dd></div>
+    <div><dt data-t="c3">La vigilance</dt><dd data-t="c3d">Chaque zone traversée pèse dans le choix, et le passage le plus exposé est signalé avant le départ.</dd></div>
+    <div><dt data-t="c4">Le type de rue</dt><dd data-t="c4d">Une rue passante est préférée à un sentier. Les parcs qui ferment sont évités la nuit.</dd></div>
+  </dl>
+  <p class="facts" data-t="f1">Vérifié dans <b>1 483 communes</b>, de jour et de nuit : <b>55 320 trajets</b> trouvés sur 55 420 essais, <b>aucun</b> par une rue interdite aux piétons.</p>
+</section>
+
+<section class="zones band" id="zones">
+  <div class="head">
+    <h2 data-t="z1">Un niveau de vigilance tous les 170 mètres</h2>
+    <p data-t="z2">La carte découpe la France en petites zones, outre-mer compris. Chacune a un niveau, de « habituelle » à « très élevée », et l'app te dit pourquoi. Choisis une ville, puis touche une zone.</p>
+  </div>
+  <div class="villes" id="villes" role="group" aria-label="Ville"><button type="button" id="v-marseille">Marseille</button><button type="button" id="v-paris">Paris</button><button type="button" id="v-lyon">Lyon</button><button type="button" id="v-toulouse">Toulouse</button></div>
+  <div class="zgrid">
+    <div class="map" id="carte2">
+      <svg id="svg2" viewBox="-1050 -860 2100 1720" preserveAspectRatio="xMidYMid slice" tabindex="0" role="application" aria-labelledby="alt2"><title id="alt2" data-t="alt2">Zones de vigilance du centre-ville. Flèches gauche et droite pour changer de zone.</title></svg>
+    </div>
+    <div class="fiche">
+      <div class="seg" role="group" id="heure"><button type="button" id="b-jour" data-t="day">Jour</button><button type="button" id="b-nuit" data-t="night">Nuit</button></div>
+      <div aria-live="polite">
+        <h3 id="fq"></h3>
+        <p class="level" id="fl"></p>
+        <div class="bars" id="fb" aria-hidden="true"></div>
+        <h4 data-t="why">Ce qui compte ici</h4>
+        <ul id="ff"></ul>
+      </div>
+      <p class="small" data-t="z3">Dans l'app, pas de bouton : elle passe seule du jour à la nuit, selon l'heure du coucher du soleil.</p>
+    </div>
+  </div>
+  <p class="limit" data-t="z4"><b>C'est une estimation.</b> Les chiffres officiels s'arrêtent à la commune, ou à l'arrondissement à Paris, Lyon et Marseille. À l'intérieur, l'app se fonde sur le type de lieu : commerces, bars le soir, gares, éclairage. Le niveau décrit un endroit à un moment, jamais les gens qui y vivent. Aucune donnée sociale n'est utilisée.</p>
+</section>
+
+<section class="red band" id="sos">
+  <div class="two">
+    <div>
+      <h2 data-t="s1">En danger, appelle d'abord les secours</h2>
+      <p class="lead" data-t="s2">Le bouton rouge SOS reste visible sur la carte. Il ouvre ces trois numéros, gratuits et sans limite, avec ou sans abonnement.</p>
+      <div class="nums">
+        <a href="tel:17"><b>17</b><span data-t="u1">Police secours</span></a>
+        <a href="tel:112"><b>112</b><span data-t="u2">Urgences, partout en Europe</span></a>
+        <a href="sms:114"><b>114</b><span data-t="u3">Par SMS, si tu ne peux pas parler</span></a>
+      </div>
+      <p data-t="s3">Shepherd ne remplace pas les secours et ne garantit pas ta sécurité.</p>
+    </div>
+    <figure><div class="sheet"><img src="img/sos.webp" width="588" height="1175" loading="lazy" alt="Espace SOS de l'app : appeler le 17, le 112, écrire au 114, puis l'abonnement Protection à 2 € par mois, bientôt disponible" data-alt="a2"></div></figure>
+  </div>
+</section>
+
+<section class="band" id="gardiens">
+  <div class="two rev">
+    <figure><div class="sheet"><img src="img/gardien.webp" width="590" height="1278" loading="lazy" alt="Écran d'essai de l'app des Gardiens : quelqu'un a besoin d'aide à 6 minutes à pied, avec les choix « Je peux y aller » et « Pas cette fois »" data-alt="a3"></div></figure>
+    <div>
+      <p class="tag" data-t="soon">En préparation</p>
+      <h2 data-t="g1">Les Gardiens, des voisins prêts à venir</h2>
+      <p class="lead" data-t="g2">Un Gardien est une personne à l'identité vérifiée, qui accepte de recevoir les alertes près d'elle dans une app séparée. Ce service n'est pas ouvert : aujourd'hui, personne ne reçoit d'alerte.</p>
+      <div class="roles">
+        <div><h3 data-t="r1">Ce qu'un Gardien fait</h3><ul><li data-t="r1a">Il appelle le 17.</li><li data-t="r1b">Il reste avec toi ou t'accompagne.</li><li data-t="r1c">Il témoigne de ce qu'il a vu.</li></ul></div>
+        <div><h3 data-t="r2">Ce qu'il ne fait jamais</h3><ul><li data-t="r2a">Poursuivre quelqu'un.</li><li data-t="r2b">Affronter ou se faire justice.</li><li data-t="r2c">Se mettre en danger : il peut toujours refuser.</li></ul></div>
+      </div>
+      <p data-t="g3">Ta position exacte ne serait montrée qu'au Gardien retenu.</p>
+    </div>
+  </div>
+</section>
+
+<section class="grey band" id="offres">
+  <h2 data-t="o1">L'essentiel est gratuit</h2>
+  <div class="plans">
+    <div>
+      <h3 data-t="o2">Gratuit</h3><p class="price">0 €</p>
+      <ul><li data-t="o2a">Carte des niveaux de vigilance</li><li data-t="o2b">Trajets par les rues éclairées et guidage</li><li data-t="o2c">Alerte à l'entrée d'une zone, widget</li><li data-t="o2d">Signalement d'un incident</li><li data-t="o2e">Accès au 17, au 112 et au 114</li></ul>
+    </div>
+    <div>
+      <h3>Protection <span class="tag" data-t="o3s">Bientôt</span></h3><p class="price" data-t="o3p">2 € <small>par mois</small></p>
+      <ul><li data-t="o3a">Tout ce qui est gratuit</li><li data-t="o3b">Une alerte par mois aux Gardiens proches</li><li data-t="o3c">Une alerte non utilisée est perdue à la fin du mois</li><li data-t="o3d">Après une alerte, une plainte est nécessaire pour en utiliser une autre</li></ul>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="questions">
+  <h2 data-t="q0">Questions</h2>
+  <div class="faq">
+    <details open><summary data-t="q1">Quand pourrai-je l'installer ?</summary><p data-t="q1r">Il n'y a pas encore de date. L'app fonctionne sur un iPhone de test, et son serveur n'est pas encore en ligne pour le public.</p></details>
+    <details><summary data-t="q6">Et hors de France ?</summary><p data-t="q6r">Pour l'instant, les zones et les trajets couvrent seulement la France, outre-mer compris. D'autres pays sont prévus, sans date pour le moment.</p></details>
+    <details><summary data-t="q2">Que devient ma position ?</summary><p data-t="q2r">Le serveur reçoit la zone affichée, ton point de départ quand tu demandes un trajet, et ta position si tu t'en écartes, pour le recalculer. Il ne les enregistre pas. Une recherche d'adresse passe par le service de l'IGN. Un signalement envoie aussi ta position. Avec le widget, ta dernière position reste sur ton téléphone.</p></details>
+    <details><summary data-t="q3">D'où viennent les données ?</summary><p data-t="q3r">Les statistiques viennent du ministère de l'Intérieur (SSMSI, 2023 à 2025), les commerces de Sirene, et les rues, caméras et lampadaires d'OpenStreetMap, complétés par des inventaires publics d'éclairage. Ces relevés sont incomplets : il manque des caméras et des lampadaires.</p></details>
+    <details><summary data-t="q4">Pourquoi ma commune est-elle grise ?</summary><p data-t="q4r">Le ministère ne publie pas assez de chiffres pour environ 10 400 petites communes. L'app affiche alors « Pas de données » plutôt que de deviner.</p></details>
+    <details><summary data-t="q5">Les Gardiens seront-ils payés ?</summary><p data-t="q5r">Rien n'est versé aujourd'hui. L'idée d'une récompense existe, mais elle doit d'abord être validée par un avocat.</p></details>
+  </div>
+</section>
+</main>
+
+<footer class="band">
+  <p class="brand"><img src="img/icone.png" alt="" width="44" height="44">Shepherd</p>
+  <p data-t="e1"><b>En cas d'urgence : 17, 112, ou 114 par SMS.</b></p>
+  <p class="small" data-t="e2">Cartes de cette page : rues et caméras © les contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). Lampadaires : Ville de Marseille, inventaire 2023, et OpenStreetMap. Mer : IGN, BD TOPO. Statistiques : SSMSI. Établissements : Sirene. Trajets et niveaux calculés par Shepherd en décembre 2026.</p>
+</footer>
+<script src="carte.js"></script>
+<script src="site.js"></script>
+</body>
+</html>
