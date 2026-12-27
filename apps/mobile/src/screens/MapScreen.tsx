@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, Vibration, View, useWindowDimensions } from "react-native";
-import { APP_NAME } from "../appName";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import MapView, { Marker, Polyline, type LatLng as MapLatLng, type Region } from "react-native-maps";
 import {
@@ -469,7 +468,7 @@ export function MapScreen() {
                   </View>
                 )}
                 {showVigilance && !loading && !error && vigilance && cells.length === 0 && (
-                  <Text style={styles.legendHint}>Pas de zones ici : {APP_NAME} couvre la France</Text>
+                  <Text style={styles.legendHint}>Pas de zones ici : Shepherd couvre la France</Text>
                 )}
                 {(loading || routing) && <ActivityIndicator size="small" color={colors.primary} />}
               </View>

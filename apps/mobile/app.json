@@ -6,14 +6,9 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "locales": {
-      "fr": "./locales/fr.json",
-      "en": "./locales/en.json"
-    },
     "ios": {
       "bundleIdentifier": "app.sheapherd",
       "infoPlist": {
-        "CFBundleAllowMixedLocalizations": true,
         "NSLocationWhenInUseUsageDescription": "Shepherd utilise ta position pour afficher les zones à risque autour de toi et calculer un itinéraire sûr."
       },
       "entitlements": {
@@ -52,15 +47,6 @@
           "isIosBackgroundLocationEnabled": false,
           "isAndroidBackgroundLocationEnabled": false,
           "locationAlwaysAndWhenInUsePermission": "Avec « Toujours », le widget Shepherd affiche la zone où tu es même quand l'app est fermée. Ta position reste sur ton téléphone."
-        }
-      ],
-      [
-        "expo-localization",
-        {
-          "supportedLocales": [
-            "en",
-            "fr"
-          ]
         }
       ],
       "@bacons/apple-targets"

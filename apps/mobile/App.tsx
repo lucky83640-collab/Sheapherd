@@ -2,7 +2,6 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Image, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { APP_NAME } from "./src/appName";
 import { MapScreen } from "./src/screens/MapScreen";
 import { colors } from "./src/theme";
 
@@ -34,7 +33,7 @@ function Splash() {
   return (
     <Animated.View style={[StyleSheet.absoluteFill, styles.splash, { opacity }]} pointerEvents="none">
       <Image source={require("./assets/logo-tile.png")} style={styles.splashIcon} />
-      <Text style={styles.splashName}>{APP_NAME.toUpperCase()}</Text>
+      <Text style={styles.splashName}>SHEPHERD</Text>
     </Animated.View>
   );
 }

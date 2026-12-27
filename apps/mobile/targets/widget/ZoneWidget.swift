@@ -19,10 +19,6 @@ struct ZoneWidget: Widget {
   }
 }
 
-/// Berger si le téléphone est en français, Shepherd sinon. Même règle que apps/mobile/src/appNameRule.ts.
-private let appName =
-  Bundle.preferredLocalizations(from: ["en", "fr"], forPreferences: Locale.preferredLanguages).first == "fr" ? "Berger" : "Shepherd"
-
 /// Mêmes couleurs que `vigilanceSolid` (apps/mobile/src/theme.ts).
 private let levelColors: [Color] = [
   Color(red: 0.204, green: 0.780, blue: 0.349),
@@ -174,13 +170,13 @@ struct ZoneView: View {
     case .current: return ("location.fill", "", "", "")
     case .stale(let quartier, let seen):
       let time = seen.formatted(.dateTime.weekday(.abbreviated).hour().minute().locale(Locale(identifier: "fr_FR")))
-      return ("clock.arrow.circlepath", "Zone à actualiser", "Zone à actualiser", "\(quartier), \(time). Ouvre \(appName) pour actualiser.")
-    case .outside: return ("map", "Pas de données ici", "Pas de données ici", "\(appName) couvre Marseille pour l'instant.")
+      return ("clock.arrow.circlepath", "Zone à actualiser", "Zone à actualiser", "\(quartier), \(time). Ouvre Shepherd pour actualiser.")
+    case .outside: return ("map", "Pas de données ici", "Pas de données ici", "Shepherd couvre Marseille pour l'instant.")
     case .imprecise:
-      return ("location.slash", "Position trop floue", "Position trop floue", "Active « Position exacte » pour \(appName) dans Réglages.")
-    case .noLocation: return ("location.slash", "Position inconnue", "Position inconnue", "Ouvre \(appName) pour actualiser.")
+      return ("location.slash", "Position trop floue", "Position trop floue", "Active « Position exacte » pour Shepherd dans Réglages.")
+    case .noLocation: return ("location.slash", "Position inconnue", "Position inconnue", "Ouvre Shepherd pour actualiser.")
     case .needsPermission:
-      return ("location.slash", "Position non autorisée", "Position non autorisée", "Ouvre \(appName) pour activer ta position.")
+      return ("location.slash", "Position non autorisée", "Position non autorisée", "Ouvre Shepherd pour activer ta position.")
     }
   }
 }
