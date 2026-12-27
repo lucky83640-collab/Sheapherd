@@ -71,6 +71,7 @@ export class Country {
 
   get sources(): Source[] {
     const list: Source[] = this.index.sources.map((s) => ({ ...s, demo: false }));
+    list.push({ label: `${this.index.name} : niveaux comparés à la moyenne de ce pays, pas à celle de la France`, demo: false });
     if (this.index.gaps) list.push({ label: `Sans données : ${this.index.gaps}`, demo: false });
     return list;
   }

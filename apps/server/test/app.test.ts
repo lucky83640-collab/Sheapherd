@@ -149,6 +149,15 @@ describe("Vigilance", () => {
     expect(labels).not.toMatch(/SSMSI/);
   });
 
+  it("couvre la Colombie par municipalité, avec ses propres sources", async () => {
+    const res = await request(app).get("/vigilance").query(around(4.6, -74.075, 0.03));
+    const cells = res.body.cells as Cell[];
+    expect(cells.some((c) => c.area === "Bogotá, D. C." && c.level !== null)).toBe(true);
+    const labels = res.body.sources.map((s: { label: string }) => s.label).join();
+    expect(labels).toMatch(/Colombie : niveaux comparés à la moyenne de ce pays/);
+    expect(labels).not.toMatch(/SSMSI|police\.uk/);
+  });
+
   it.each([
     ["Édimbourg", 55.9533, -3.1883],
     ["Manchester", 53.4794, -2.2453],

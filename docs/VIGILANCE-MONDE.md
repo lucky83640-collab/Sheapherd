@@ -44,11 +44,25 @@ Les commerces et bars viennent du thème « places » d'Overture Maps (CDLA-Perm
 - La source donne le mois, pas l'heure : l'effet de la nuit est une hypothèse.
 - La police des transports est écartée : elle ne publie qu'une partie des mois.
 
+### Colombie (CO)
+
+- **Faits** : Policía Nacional et Ministerio de Defensa, 2023-2025, par municipalité (1 122). Indicateurs : vols à la
+  personne, violences sexuelles, coups et blessures volontaires (hors accidents de la route).
+- **Dans une municipalité, les différences sont une estimation** d'après le type de lieu, Bogotá comprise.
+- **Population** : seuls les 5-16 ans sont publiés par municipalité sur ce portail ; on les ramène à la population du
+  pays. Les grandes villes, moins jeunes, sont sous-comptées (Bogotá : 6,3 millions au lieu de près de 8), donc leur
+  indice est un peu surestimé.
+- **Licence CC BY-SA 4.0** : le dossier `data/pays/CO` est lui aussi sous CC BY-SA 4.0, à garder séparé des autres pays.
+- 13 petites municipalités n'ont pas de chiffres ou pas de population : « Pas de données ».
+
 ## Mettre à jour
 
 ```
 python3 apps/server/scripts/pays/lieux.py <dossier> GB 49.8 -8.7 60.9 1.8
 python3 apps/server/scripts/pays/royaume_uni.py <archive.zip> <dossier>/lieux-GB.parquet
+
+python3 apps/server/scripts/pays/lieux.py <dossier> CO -4.3 -82 13.5 -66.8
+python3 apps/server/scripts/pays/colombie.py <dossier>/lieux-CO.parquet
 ```
 
 Ajouter un pays : un script qui prépare `facts`, `area_of` et `areas`, puis appelle `commun.write`. Le serveur prend tout
