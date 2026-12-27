@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Shepherd",
+    "CFBundleName": "Shepherd"
+  },
+  "android": {
+    "app_name": "Shepherd"
+  }
+}

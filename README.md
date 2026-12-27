@@ -1,6 +1,7 @@
 # Shepherd
 
-> Le nom de l'app est **Shepherd**. Le dépôt, les paquets `@sheapherd/…`, l'identifiant `app.sheapherd` et les clés de
+> L'app s'appelle **Berger** quand le téléphone est en français, **Shepherd** dans toutes les autres langues (voir
+> docs/NOM.md). Le dépôt, les paquets `@sheapherd/…`, l'identifiant `app.sheapherd` et les clés de
 > stockage gardent l'ancienne orthographe : les changer ferait de l'app une autre app pour iOS et effacerait les réglages.
 
 Application de sécurité pour les femmes, les voyageurs et toute personne qui se déplace seule.

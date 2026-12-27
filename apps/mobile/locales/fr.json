@@ -1,0 +1,11 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Berger",
+    "CFBundleName": "Berger",
+    "NSLocationWhenInUseUsageDescription": "Berger utilise ta position pour afficher les zones à risque autour de toi et calculer un itinéraire sûr.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "Avec « Toujours », le widget Berger affiche la zone où tu es même quand l'app est fermée. Ta position reste sur ton téléphone."
+  },
+  "android": {
+    "app_name": "Berger"
+  }
+}
