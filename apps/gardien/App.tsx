@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Image, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ApiError, guardianApi, type Profile } from "./src/api";
+import { APP_NAME } from "./src/appName";
 import { Button, page, text } from "./src/components/ui";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
@@ -89,7 +90,7 @@ function Splash() {
     <Animated.View style={[StyleSheet.absoluteFill, styles.splash, { opacity }]} pointerEvents="none">
       <Image source={require("./assets/logo-tile.png")} style={styles.splashIcon} />
       <View style={styles.splashText}>
-        <Text style={styles.splashName}>SHEPHERD</Text>
+        <Text style={styles.splashName}>{APP_NAME.toUpperCase()}</Text>
         <Text style={styles.splashSub}>GARDIEN</Text>
       </View>
     </Animated.View>
