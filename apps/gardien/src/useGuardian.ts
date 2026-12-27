@@ -9,7 +9,7 @@ const ALERT_MS = 2_500;
 /**
  * Tient l'app à jour : envoie la position au serveur tant que le Gardien est disponible
  * ou en train d'aider, et reçoit en retour l'alerte à afficher.
- * Limite connue : rien n'arrive quand l'app est fermée, il faudra des notifications push.
+ * App fermée : voir background.ts pour la position, et notifications.ts pour les alertes.
  */
 export function useGuardian(api: GuardianApi, profile: Profile, onSignedOut: () => void) {
   const location = useUserLocation();
@@ -69,8 +69,13 @@ export function useGuardian(api: GuardianApi, profile: Profile, onSignedOut: () 
   );
 
   // Reprend une aide ou un témoignage laissés en cours à la dernière ouverture.
+  // Et rattrape ce qui s'est passé pendant que l'app n'était pas à l'écran, par exemple en touchant une notification.
   useEffect(() => {
     void act(() => api.state());
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") void act(() => api.state());
+    });
+    return () => sub.remove();
   }, [api, act]);
 
   const helping = isAssigned(state.alert);

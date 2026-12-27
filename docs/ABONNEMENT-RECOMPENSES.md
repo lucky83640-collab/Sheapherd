@@ -9,8 +9,9 @@
 | Gardien | 0 € | Reçoit les alertes proches, éligible aux récompenses après vérification d'identité |
 
 Prix et contenu de Protection décidés par Antoine le 26 déc. 2026. La limite d'une alerte et l'obligation
-de porter plainte ne concernent que l'aide des Gardiens : les appels d'urgence restent gratuits et illimités. Ni le paiement, ni l'alerte aux Gardiens, ni le
-décompte mensuel ne sont développés : l'app affiche l'offre comme « bientôt disponible ».
+de porter plainte ne concernent que l'aide des Gardiens : les appels d'urgence restent gratuits et illimités. Le serveur applique
+l'abonnement, la limite mensuelle et la plainte, avec un abonnement de test gratuit. Le paiement n'est pas développé :
+hors essais, l'app affiche « bientôt disponible ». Détail : `APP-GARDIENS.md`.
 
 Risque connu de la plainte obligatoire : certaines victimes pourraient ne plus oser alerter. À revoir avec l'avocat.
 

@@ -9,7 +9,11 @@
     "ios": {
       "bundleIdentifier": "app.sheapherd.gardien",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Shepherd Gardien utilise ta position, seulement quand tu es disponible, pour te proposer les alertes proches et te guider."
+        "NSLocationWhenInUseUsageDescription": "Shepherd Gardien utilise ta position, seulement quand tu es disponible, pour te proposer les alertes proches et te guider.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Quand tu es disponible, Shepherd Gardien peut savoir si une alerte est proche même si l'app est fermée. En pause, il n'envoie rien."
+      },
+      "entitlements": {
+        "com.apple.developer.usernotifications.time-sensitive": true
       }
     },
     "android": {
@@ -39,8 +43,10 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "Shepherd Gardien utilise ta position, seulement quand tu es disponible, pour te proposer les alertes proches et te guider.",
-          "isIosBackgroundLocationEnabled": false,
-          "isAndroidBackgroundLocationEnabled": false
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "locationAlwaysAndWhenInUsePermission": "Quand tu es disponible, Shepherd Gardien peut savoir si une alerte est proche même si l'app est fermée. En pause, il n'envoie rien.",
+          "isAndroidForegroundServiceEnabled": true
         }
       ],
       [
@@ -51,7 +57,14 @@
           "photosPermission": false
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "color": "#007AFF",
+          "defaultChannel": "alertes"
+        }
+      ]
     ]
   }
 }

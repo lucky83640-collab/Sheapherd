@@ -21,7 +21,8 @@ et « Simuler mon arrivée ». Ne jamais activer ce mode sur un serveur public :
 ## Parcours
 
 1. **Inscription** : prénom, identité, formation (5 leçons, 3 questions), charte.
-2. **Disponible** : l'app envoie la position toutes les 5 s, seulement dans cet état ou pendant une aide.
+2. **Disponible** : app ouverte, la position part toutes les 5 s. App fermée, une position arrondie à environ 250 m part
+   quand le Gardien se déplace. En pause, rien n'est envoyé.
 3. **Alerte reçue** : zone approximative de 150 m de rayon et temps de marche estimé.
 4. **Retenu** : 10 s après la première réponse, le serveur retient le Gardien volontaire le plus proche. Lui seul reçoit
    la position exacte, le prénom et le **mot commun**, affiché aussi chez la personne aidée.
@@ -30,14 +31,55 @@ et « Simuler mon arrivée ». Ne jamais activer ce mode sur un serveur public :
 
 ## Règles appliquées par le serveur
 
+- **Abonnement** nécessaire pour alerter les Gardiens. Aujourd'hui, seul un abonnement de test gratuit existe.
 - **1 alerte par mois civil** (heure de Paris), non cumulable.
 - **Plainte obligatoire** après une alerte avant d'en lancer une autre.
 - Seules comptent les alertes pour lesquelles un Gardien a été retenu : une alerte sans réponse n'est pas perdue.
 - Le 17, le 112 et le 114 ne passent jamais par ces règles.
 - Un Gardien qui renonce, ou qui ne donne plus signe pendant 5 min en route, est remplacé.
+- L'alerte part des Gardiens à moins de 800 m, puis s'étend à 1,5 km après 45 s et à 3 km après 2 min, sans dépasser
+  la distance choisie par chacun (1,5 km au départ).
 - Une alerte sans volontaire se ferme après 15 min.
 
 Code : `packages/core/src/guardians.ts` (règles), `apps/server/src/guardians/` (API `/entraide`).
+
+## Notifications
+
+Le serveur prévient une fois chaque Gardien à qui l'alerte est proposée, puis dit qui est retenu, qui ne l'est pas,
+quand un message arrive et quand l'alerte s'arrête. Le texte ne contient ni prénom, ni lieu, et commence par « TEST ».
+L'envoi passe par le service d'Expo, qui remet la notification à Apple ou à Google.
+
+L'app n'écrit « Tu seras prévenu même app fermée » que si les notifications et la position « Toujours » sont autorisées,
+et si le serveur a enregistré le téléphone. Sinon elle demande de garder l'app ouverte.
+
+Pour les activer :
+
+1. Créer un projet sur expo.dev et écrire son identifiant dans `apps/gardien/app.json` : `extra.eas.projectId`.
+2. Déposer dans ce projet la clé de notification (APNs) du compte Apple Developer payant (`npx eas-cli credentials`).
+   Pour Android, la clé Firebase (FCM V1).
+3. Compiler l'app avec la capacité « Push Notifications » et « Time Sensitive Notifications » pour `app.sheapherd.gardien`.
+   Expo Go ne suffit pas.
+4. Lancer le serveur avec `SHEAPHERD_PUSH=expo`.
+
+Essai avec un seul téléphone, en démonstration : « Dans 15 s, app fermée », puis verrouiller le téléphone.
+
+Limites : si le Gardien ferme complètement l'app en la balayant, un iPhone n'envoie plus sa position. Il reste prévenu
+d'après la dernière, pendant 12 h. Une notification peut aussi arriver en retard ou jamais : ce n'est pas une garantie.
+
+## Enregistrement
+
+Sans réglage, tout reste en mémoire. Avec `SHEAPHERD_DATA_FILE` et `SHEAPHERD_DATA_KEY`, les comptes, abonnements et alertes
+sont écrits dans un fichier SQLite, chaque ligne chiffrée (AES-256-GCM), avant de répondre à l'app. Node 22.13 minimum.
+
+- Créer la clé avec `openssl rand -hex 32` et la garder ailleurs que le fichier. Perdue, les données sont illisibles.
+- Un seul serveur à la fois sur ce fichier. Au-delà de quelques milliers de comptes, passer à PostgreSQL.
+- Une alerte sans Gardien est effacée après 62 jours. Les durées de conservation des autres restent à fixer avec un avocat.
+
+## Abonnement
+
+`POST /entraide/abonnement` n'accepte que `test`, et seulement si les alertes de test sont ouvertes. `apple` et `google`
+répondent « pas encore disponible » : le serveur devra vérifier l'achat auprès du magasin avant de l'enregistrer.
+Un abonnement arrêté reste valable jusqu'à la fin du mois commencé.
 
 ## Alerte depuis Shepherd (test)
 
@@ -50,13 +92,14 @@ a donné des nouvelles depuis moins de 60 s. Sinon il dit que personne n'a accep
 au 17. Règles et tests : `situation.ts`, `test/situation.test.ts`.
 
 Pour essayer : le serveur en démonstration, Shepherd sur un téléphone, l'app des Gardiens sur un autre, à moins de 800 m.
+Dans Shepherd, activer d'abord l'abonnement de test, dans l'espace SOS.
 « Recommencer le test à zéro » lève la limite d'une alerte par mois, pour les essais seulement.
 
 ## Protection des personnes
 
 - Distances et temps montrés avant la sélection sont calculés depuis la zone approximative, tirée une seule fois :
   répondre depuis plusieurs endroits ne permet pas de retrouver la position exacte.
-- La position exacte et les messages sont effacés dès la fin de l'alerte.
+- La position exacte, la zone approximative et les messages sont effacés dès la fin de l'alerte.
 - La vidéo reste sur le téléphone. Le serveur reçoit son empreinte SHA-256 et la date : cela permet de vérifier plus tard
   qu'elle n'a pas été modifiée.
 - Les coordonnées d'un témoin demandent son accord et ne sont lisibles que par la modération.
@@ -66,9 +109,9 @@ Pour essayer : le serveur en démonstration, Shepherd sur un téléphone, l'app 
 
 - [ ] Avis d'un avocat (sécurité privée / CNAPS, RGPD) : voir `LEGAL-SECURITE.md`
 - [ ] Sortir l'alerte du bouton SOS de son statut de **test**, une fois les points ci-dessous réglés
-- [ ] Notifications push : aujourd'hui, l'app doit rester ouverte pour recevoir une alerte
+- [ ] Notifications : compte Expo, clé Apple, puis essai sur de vrais téléphones
 - [ ] Prestataire de vérification d'identité : l'app n'en collecte aucune, les demandes restent en attente
-- [ ] Vérification de l'abonnement, et comptes liés à un téléphone (sinon une réinscription contourne la limite)
-- [ ] Base de données : tout est en mémoire et disparaît au redémarrage du serveur
+- [ ] Vérification des achats Apple et Google, et comptes liés à un téléphone (sinon une réinscription contourne la limite)
+- [ ] Serveur en ligne en HTTPS, avec sauvegarde du fichier de données et clé gardée à part
 - [ ] Formation relue par un professionnel
 - [ ] Limitation du nombre de requêtes

@@ -42,4 +42,5 @@ L'algorithme de Dijkstra cherche le chemin de coût minimal. Code : `packages/co
 
 ## Prochaine étape technique
 
-Remplacer le stockage en mémoire (`apps/server/src/store.ts`) par PostgreSQL + PostGIS.
+Remplacer le stockage en mémoire (`apps/server/src/store.ts`) par PostgreSQL + PostGIS. L'entraide a déjà son
+enregistrement chiffré (`apps/server/src/guardians/storage.ts`).

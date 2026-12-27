@@ -30,6 +30,8 @@ export interface Profile {
   available: boolean;
   radiusMeters: number;
   hours: Hours;
+  /** Le serveur peut envoyer des notifications à ce téléphone. */
+  notifications: boolean;
   ready: boolean;
   demo: boolean;
 }
@@ -159,6 +161,7 @@ export function guardianApi(token: string) {
     signCharter: (version: string) => post<Profile>("/charte", { version }),
     availability: (change: Partial<Pick<Profile, "available" | "radiusMeters" | "hours">>) =>
       call<Profile>("/entraide/moi/disponibilite", token, "PUT", change),
+    pushToken: (pushToken: string | null) => call<Profile>("/entraide/moi/notifications", token, "PUT", { token: pushToken }),
     signal: (position: LatLng) => post<GuardianState>("/signal", { position }),
     state: () => get<GuardianState>("/etat"),
     helps: () => get<Help[]>("/aides"),
@@ -171,7 +174,8 @@ export function guardianApi(token: string) {
     depositVideo: (id: string, sha256: string) => alert<Deposit[]>(id, "preuves", { type: "video_horodatee", sha256 }),
     depositWitness: (id: string, witness: { firstName: string; phone: string }) =>
       alert<Deposit[]>(id, "preuves", { type: "temoin_independant", witness, consent: true }),
-    demoAlert: () => call<GuardianState>("/entraide/demo/alerte", token, "POST", {}),
+    /** Avec un délai, laisse le temps de verrouiller le téléphone pour essayer la notification. */
+    demoAlert: (delaySeconds = 0) => call<GuardianState>("/entraide/demo/alerte", token, "POST", { delaySeconds }),
     demoArrival: () => call<GuardianState>("/entraide/demo/arrivee", token, "POST", {}),
   };
 }

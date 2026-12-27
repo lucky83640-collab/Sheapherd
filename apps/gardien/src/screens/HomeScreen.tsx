@@ -11,6 +11,7 @@ import { UserLocationMarker } from "../components/UserLocationMarker";
 import { Button, openEmergency, text } from "../components/ui";
 import { formatDistance, nearestOnPath, remainingDistance } from "../geo";
 import { WALK_M_PER_MIN, colors, radius } from "../theme";
+import { useClosedAppAlerts, type ClosedAppAlerts } from "../notifications";
 import { useGuardian } from "../useGuardian";
 import { ChatSheet } from "./ChatSheet";
 import { OnSiteScreen } from "./OnSiteScreen";
@@ -38,6 +39,7 @@ export function HomeScreen({
   const [sheet, setSheet] = useState<"recompenses" | "reglages" | "messages" | null>(null);
   const alert = state.alert;
   const assigned = isAssigned(alert) ? alert : null;
+  const closedApp = useClosedAppAlerts(api, profile, assigned !== null);
 
   // Une alerte passe devant tout le reste.
   const phase = alert?.phase;
@@ -85,12 +87,18 @@ export function HomeScreen({
         error={error}
         notice={notice}
         onDismissNotice={dismissNotice}
-        onToggle={(available) => api.availability({ available }).then(onChange, fail)}
+        closedApp={closedApp.status}
+        onToggle={(available) =>
+          api.availability({ available }).then((p) => {
+            onChange(p);
+            if (available) closedApp.propose();
+          }, fail)
+        }
         onAccept={(id) => act(() => api.accept(id))}
         onRefuse={(id) => act(() => api.refuse(id), true)}
         onAbandon={abandon}
         onOpen={setSheet}
-        onDemoAlert={() => act(() => api.demoAlert())}
+        onDemoAlert={(delay) => act(() => api.demoAlert(delay))}
         onDemoArrival={() => act(() => api.demoArrival())}
       />
       {chat}
@@ -105,6 +113,7 @@ export function HomeScreen({
           <SettingsSheet
             api={api}
             profile={profile}
+            closedApp={closedApp}
             onChange={onChange}
             onRewards={() => setSheet("recompenses")}
             onSignedOut={onSignedOut}
@@ -128,6 +137,7 @@ function GuardianMap({
   error,
   notice,
   onDismissNotice,
+  closedApp,
   onToggle,
   onAccept,
   onRefuse,
@@ -142,12 +152,13 @@ function GuardianMap({
   error: string | null;
   notice: string | null;
   onDismissNotice: () => void;
+  closedApp: ClosedAppAlerts;
   onToggle: (available: boolean) => Promise<void>;
   onAccept: (id: string) => Promise<boolean>;
   onRefuse: (id: string) => Promise<boolean>;
   onAbandon: (a: AssignedAlert) => void;
   onOpen: (s: "recompenses" | "reglages" | "messages") => void;
-  onDemoAlert: () => Promise<boolean>;
+  onDemoAlert: (delaySeconds?: number) => Promise<boolean>;
   onDemoArrival: () => Promise<boolean>;
 }) {
   const insets = useSafeAreaInsets();
@@ -297,13 +308,20 @@ function GuardianMap({
           </View>
           <View style={[styles.bottomLeft, { bottom: insets.bottom + 18 }]}>
             {profile.demo && profile.available && position && (
-              <Button title="Simuler une alerte" icon="flask" kind="plain" onPress={() => void run(onDemoAlert)} busy={busy} />
+              <Button title="Simuler une alerte" icon="flask" kind="plain" onPress={() => void run(() => onDemoAlert())} busy={busy} />
+            )}
+            {profile.demo && profile.available && position && closedApp === "actif" && (
+              <Button title="Dans 15 s, app fermée" icon="lock-closed" kind="plain" onPress={() => void run(() => onDemoAlert(15))} busy={busy} />
             )}
             <Glass>
               <Pressable style={styles.legend} onPress={onDismissNotice} disabled={!notice}>
                 <Ionicons name="shield-checkmark" size={20} color={colors.primary} />
                 <Text style={styles.legendText}>
-                  {notice ?? (profile.available ? "Aucune alerte près de toi. Garde l'app ouverte." : "Mets-toi disponible pour aider.")}
+                  {notice ?? (!profile.available
+                      ? "Mets-toi disponible pour aider."
+                      : closedApp === "actif"
+                        ? "Aucune alerte près de toi. Tu seras prévenu même app fermée."
+                        : "Aucune alerte près de toi. Garde l'app ouverte.")}
                 </Text>
               </Pressable>
             </Glass>

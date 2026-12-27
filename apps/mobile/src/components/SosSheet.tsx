@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api, type Plan } from "../api";
 import { HelpPanel } from "../guardians/HelpPanel";
-import { useHelpAlert } from "../guardians/useHelpAlert";
+import { useHelpAlert, type HelpAlertControl } from "../guardians/useHelpAlert";
 import { colors, radius } from "../theme";
 import { ReportForm } from "./ReportForm";
 
@@ -44,7 +44,7 @@ export function SosSheet({ visible, onClose }: { visible: boolean; onClose: () =
           <>
             <EmergencyCalls />
             <HelpPanel help={help} />
-            <Subscription />
+            <Subscription help={help} />
             <Pressable style={styles.report} onPress={() => setReporting(true)} accessibilityRole="button">
               <Ionicons name="megaphone-outline" size={18} color={colors.primary} />
               <Text style={styles.reportText}>Signaler un incident ici</Text>
@@ -118,8 +118,8 @@ function SmallCall({
   );
 }
 
-/** Description de l'abonnement. Le paiement n'est pas encore développé, et l'alerte aux Gardiens est en test. */
-function Subscription() {
+/** L'abonnement. Le paiement n'est pas encore développé : seul un abonnement de test, gratuit, peut être activé. */
+function Subscription({ help }: { help: HelpAlertControl }) {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -147,12 +147,50 @@ function Subscription() {
           <Text style={styles.featureText}>{f}</Text>
         </View>
       ))}
-      <View style={styles.subscribe} accessibilityRole="button" accessibilityState={{ disabled: true }}>
-        <Text style={styles.subscribeText}>S'abonner : bientôt disponible</Text>
-      </View>
+      {help.open ? (
+        <TestSubscription help={help} />
+      ) : (
+        <View style={styles.subscribe} accessibilityRole="button" accessibilityState={{ disabled: true }}>
+          <Text style={styles.subscribeText}>S'abonner : bientôt disponible</Text>
+        </View>
+      )}
       <Text style={styles.note}>
         L'alerte aux Gardiens n'est pas encore un vrai service, et le paiement est en préparation. En cas de danger, appelle le 17.
       </Text>
+    </View>
+  );
+}
+
+const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+
+function TestSubscription({ help }: { help: HelpAlertControl }) {
+  const s = help.subscription;
+  if (!s?.active) {
+    return (
+      <Pressable
+        style={({ pressed }) => [styles.testButton, (pressed || help.busy) && styles.pressed]}
+        onPress={() => void help.subscribeTest()}
+        disabled={help.busy}
+        accessibilityRole="button"
+      >
+        <Text style={styles.testButtonText}>Activer l'abonnement de test (gratuit)</Text>
+      </Pressable>
+    );
+  }
+  const alert = s.alert.allowed
+    ? "Ton alerte du mois est disponible."
+    : s.alert.reason === "plainte_requise"
+      ? "Indique ta plainte pour pouvoir lancer une autre alerte."
+      : "Ton alerte du mois est utilisée. La prochaine arrive le 1er du mois.";
+  return (
+    <View style={styles.active}>
+      <Text style={styles.activeTitle}>Abonnement de test actif</Text>
+      <Text style={styles.planText}>
+        {alert} {s.endsAt ? `L'abonnement s'arrête le ${day(s.endsAt)}.` : "Rien n'est payé."}
+      </Text>
+      <Pressable onPress={() => void (s.endsAt ? help.subscribeTest() : help.unsubscribe())} disabled={help.busy} accessibilityRole="button" hitSlop={8}>
+        <Text style={styles.done}>{s.endsAt ? "Le garder" : "Arrêter l'abonnement"}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -189,6 +227,10 @@ const styles = StyleSheet.create({
   feature: { flexDirection: "row", gap: 8 },
   featureText: { flex: 1, fontSize: 15, lineHeight: 20, color: colors.text },
   subscribe: { backgroundColor: colors.surfaceMuted, borderRadius: radius.button, padding: 14, alignItems: "center" },
+  active: { backgroundColor: colors.primarySoft, borderRadius: radius.button, padding: 14, gap: 6 },
+  activeTitle: { fontSize: 17, fontWeight: "600", color: colors.text },
+  testButton: { borderRadius: radius.button, backgroundColor: colors.primary, padding: 15, alignItems: "center" },
+  testButtonText: { textAlign: "center", color: "#FFFFFF", fontSize: 17, fontWeight: "600" },
   subscribeText: { fontSize: 17, fontWeight: "600", color: colors.muted },
   report: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 8 },
   reportText: { fontSize: 16, color: colors.primary },

@@ -14,12 +14,22 @@ export interface HelpAlert {
   complaintRequired: boolean;
 }
 
+export type RefusalReason = "abonnement_requis" | "plainte_requise" | "limite_mensuelle";
+
+export interface SubscriptionState {
+  active: boolean;
+  provider: "test" | "apple" | "google" | null;
+  /** Date de fin après un arrêt. null : se renouvelle chaque mois. */
+  endsAt: string | null;
+  alert: { allowed: boolean; reason?: RefusalReason };
+}
+
 /** status 0 : serveur injoignable ou réponse illisible, donc résultat inconnu. */
 export class HelpError extends Error {
   constructor(
     readonly status: number,
     message: string,
-    readonly reason?: "plainte_requise" | "limite_mensuelle",
+    readonly reason?: RefusalReason,
   ) {
     super(message);
   }
@@ -37,6 +47,7 @@ async function call<T>(path: string, token?: string, method = "GET", body?: obje
       headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
+    if (res.status === 204) return undefined as T;
     const data = (await res.json()) as T & { error?: unknown; reason?: HelpError["reason"] };
     if (!res.ok) throw new HelpError(res.status, typeof data.error === "string" ? data.error : `Erreur ${res.status}`, data.reason);
     return data;
@@ -53,7 +64,12 @@ export const helpApi = {
   register: (firstName: string) => call<{ token: string }>("/personnes", undefined, "POST", { firstName }),
   latest: (token: string) => call<{ alert: HelpAlert | null }>("/alertes/derniere", token).then((r) => r.alert),
   /** Sans risque de doublon : le serveur renvoie l'alerte déjà en cours s'il y en a une. */
-  create: (token: string, position: LatLng) => call<HelpAlert>("/alertes", token, "POST", { position }),
+  create: (token: string, position: LatLng, firstName?: string) => call<HelpAlert>("/alertes", token, "POST", { position, firstName }),
+  subscription: (token: string) => call<SubscriptionState>("/abonnement", token),
+  /** Abonnement d'essai, sans paiement. */
+  subscribeTest: (token: string) => call<SubscriptionState>("/abonnement", token, "POST", { provider: "test" }),
+  unsubscribe: (token: string) => call<SubscriptionState>("/abonnement", token, "DELETE"),
+  removeAccount: (token: string) => call<void>("/compte", token, "DELETE"),
   move: (token: string, id: string, position: LatLng) => call<HelpAlert>(`/alertes/${id}/position`, token, "PUT", { position }),
   stop: (token: string, id: string) => call<HelpAlert>(`/alertes/${id}/arreter`, token, "POST", {}),
   message: (token: string, id: string, text: string) => call<HelpAlert>(`/alertes/${id}/messages`, token, "POST", { text }),

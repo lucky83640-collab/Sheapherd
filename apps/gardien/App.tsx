@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Image, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ApiError, guardianApi, type Profile } from "./src/api";
+import { setBackgroundTracking } from "./src/background";
 import { Button, page, text } from "./src/components/ui";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
@@ -31,11 +32,19 @@ function Main() {
   const api = useMemo(() => (token ? guardianApi(token) : null), [token]);
 
   useEffect(() => {
-    session.load().then(setToken, () => setToken(null));
+    session.load().then(
+      (t) => {
+        setToken(t);
+        // Réécrit les jetons d'une version précédente, illisibles téléphone verrouillé.
+        if (t) void session.save(t);
+      },
+      () => setToken(null),
+    );
   }, []);
 
   const signOut = useCallback(() => {
     void session.clear();
+    void setBackgroundTracking("arret");
     setProfile(null);
     setToken(null);
   }, []);

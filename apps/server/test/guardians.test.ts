@@ -367,6 +367,14 @@ describe("notifications", () => {
     expect(JSON.stringify((await fresh.get("/moi")).body)).not.toContain("ExponentPushToken");
   });
 
+  it("envoie une alerte fictive après un délai, pour essayer app fermée avec un seul téléphone", async () => {
+    start({ demo: true, push: service.options.push });
+    const g = await withPush(1, 0);
+    expect((await g.post("/demo/alerte", { delaySeconds: 15 })).body.alert).toBeNull();
+    expect(await pass(14_000)).toEqual([]);
+    expect(await pass(1_000)).toEqual(["1 TEST · Quelqu'un a besoin d'aide"]);
+  });
+
   it("réessaie après une panne, et oublie un téléphone qui n'existe plus", async () => {
     const g = await withPush(1, 300);
     const p = await newPerson();

@@ -17,8 +17,11 @@ export function HelpPanel({ help }: { help: HelpAlertControl }) {
   // Fermé ou injoignable, et aucune alerte à suivre : rien à proposer.
   if (!help.open && situation === "aucune") return null;
 
+  const limited = blocked === "limite_mensuelle" || (help.subscription?.active && help.subscription.alert.reason === "limite_mensuelle");
   let body: ReactNode;
-  if (situation === "aucune" && blocked) {
+  if (situation === "aucune" && !help.subscription?.active) {
+    body = <Text style={styles.text}>Elle fait partie de l'abonnement. Active l'abonnement de test ci-dessous : il est gratuit.</Text>;
+  } else if (situation === "aucune" && limited) {
     body = (
       <>
         <State

@@ -3,7 +3,7 @@ import * as SecureStore from "expo-secure-store";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Vibration } from "react-native";
 import type { LatLng } from "../api";
-import { HelpError, helpApi, isActive, type HelpAlert } from "./api";
+import { HelpError, helpApi, isActive, type HelpAlert, type SubscriptionState } from "./api";
 import { situationOf } from "./situation";
 
 const TOKEN_KEY = "sheapherd.entraide.jeton";
@@ -35,6 +35,7 @@ export function useHelpAlert(visible: boolean) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<HelpError["reason"] | null>(null);
+  const [subscription, setSubscription] = useState<SubscriptionState | null>(null);
   const [now, setNow] = useState(Date.now());
   const lastAnswerAt = useRef(0);
   const token = useRef<string | null>(null);
@@ -55,6 +56,7 @@ export function useHelpAlert(visible: boolean) {
 
   const forget = useCallback(async () => {
     token.current = null;
+    setSubscription(null);
     await SecureStore.deleteItemAsync(TOKEN_KEY);
   }, []);
 
@@ -90,6 +92,24 @@ export function useHelpAlert(visible: boolean) {
       cancelled = true;
     };
   }, [receive, forget]);
+
+  // Abonnement : relu à l'ouverture et quand une alerte change d'état, car elle utilise le droit du mois.
+  const alertStatus = alert?.status;
+  const complaintRequired = alert?.complaintRequired;
+  useEffect(() => {
+    if (!visible || !open) return;
+    let cancelled = false;
+    void (async () => {
+      token.current ??= await SecureStore.getItemAsync(TOKEN_KEY);
+      if (!token.current) return;
+      const started = version.current;
+      const next = await helpApi.subscription(token.current).catch(() => null);
+      if (next && !cancelled && started === version.current) setSubscription(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, open, alertStatus, complaintRequired]);
 
   const active = isActive(alert) && !lost;
   const alertId = alert?.id;
@@ -152,25 +172,32 @@ export function useHelpAlert(visible: boolean) {
     }
   }, []);
 
-  const launch = (firstName: string) =>
+  /** Inscrit ce téléphone s'il ne l'est pas, ou si le serveur ne le connaît plus. */
+  const withAccount = async <T,>(firstName: string, action: (t: string) => Promise<T>): Promise<T> => {
+    const attempt = async () => {
+      if (!token.current) {
+        token.current = (await helpApi.register(firstName || "Quelqu'un")).token;
+        await SecureStore.setItemAsync(TOKEN_KEY, token.current);
+      }
+      return action(token.current);
+    };
+    try {
+      return await attempt();
+    } catch (e) {
+      if (!(e instanceof HelpError) || e.status !== 401) throw e;
+      await forget();
+      return attempt();
+    }
+  };
+
+  const launch = (typedName: string) =>
     run(async () => {
       setBlocked(null);
       const here = await currentPosition();
       position.current = here;
-      const send = async () => {
-        if (!token.current) {
-          token.current = (await helpApi.register(firstName.trim() || "Quelqu'un")).token;
-          await SecureStore.setItemAsync(TOKEN_KEY, token.current);
-        }
-        return helpApi.create(token.current, here);
-      };
+      const firstName = typedName.trim();
       try {
-        const created = await send().catch(async (e) => {
-          // Serveur redémarré : il ne connaît plus ce téléphone.
-          if (!(e instanceof HelpError) || e.status !== 401) throw e;
-          await forget();
-          return send();
-        });
+        const created = await withAccount(firstName, (t) => helpApi.create(t, here, firstName || undefined));
         setLost(false);
         receive(created);
       } catch (e) {
@@ -200,6 +227,13 @@ export function useHelpAlert(visible: boolean) {
     busy,
     error,
     blocked,
+    subscription,
+    subscribeTest: () =>
+      run(async () => {
+        setSubscription(await withAccount("", helpApi.subscribeTest));
+        setBlocked(null);
+      }),
+    unsubscribe: () => run(async () => setSubscription(await helpApi.unsubscribe(token.current!))),
     launch,
     stop: () => update(helpApi.stop),
     send: (text: string) => update((t, id) => helpApi.message(t, id, text)),
@@ -215,6 +249,8 @@ export function useHelpAlert(visible: boolean) {
     /** Réservé aux essais : repart avec une identité neuve, donc sans la limite d'une alerte par mois. */
     restartTest: () =>
       run(async () => {
+        // Le serveur efface l'ancien compte. S'il ne répond pas, le téléphone l'oublie quand même.
+        if (token.current) await helpApi.removeAccount(token.current).catch(() => undefined);
         await forget();
         setAlert(null);
         setLost(false);

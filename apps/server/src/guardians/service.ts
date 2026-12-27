@@ -141,6 +141,8 @@ export class GuardianService {
   private tokens = new Map<string, TokenOwner>();
   private outbox: PendingPush[] = [];
   private sending = false;
+  /** Alertes fictives à venir, par Gardien. */
+  private planned = new Map<string, number>();
 
   constructor(
     readonly options: ServiceOptions = { demo: false, activeSubscribers: () => 0 },
@@ -204,6 +206,10 @@ export class GuardianService {
     const person = this.persons.get(id);
     if (!person) throw new HttpError(401, "Connexion requise");
     return person;
+  }
+
+  renamePerson(id: string, firstName: string) {
+    this.person(id).firstName = firstName;
   }
 
   /** Efface le compte. Une alerte où un Gardien est venu reste, sans le prénom : elle porte son témoignage. */
@@ -643,13 +649,17 @@ export class GuardianService {
 
   // ---- Démonstration ----
 
-  /** Alerte fictive près du Gardien, pour essayer l'app sans personne en danger. */
-  simulateAlert(g: Guardian) {
+  /** Alerte fictive près du Gardien, pour essayer l'app sans personne en danger. Avec un délai : app fermée. */
+  simulateAlert(g: Guardian, delaySeconds = 0) {
     if (!g.position || !g.available) throw new HttpError(409, "Mets-toi d'abord disponible");
+    if (delaySeconds > 0) {
+      this.planned.set(g.id, this.now().getTime() + delaySeconds * 1000);
+      return;
+    }
     const { id } = this.registerPerson("Inès");
     Object.assign(this.person(id), { simulated: true });
     this.subscribe(id, "test");
-    return this.createAlert(id, { lat: g.position.lat + 0.0026, lng: g.position.lng + 0.0022 });
+    this.createAlert(id, { lat: g.position.lat + 0.0026, lng: g.position.lng + 0.0022 });
   }
 
   /** Place le Gardien sur le lieu de l'alerte fictive. */
@@ -718,6 +728,12 @@ export class GuardianService {
   tick() {
     const now = this.now().getTime();
     this.alerts = this.alerts.filter((a) => isActive(a) || a.guardianId || now - Date.parse(a.createdAt) < UNANSWERED_RETENTION_MS);
+    for (const [id, at] of this.planned) {
+      if (at > now) continue;
+      this.planned.delete(id);
+      const g = this.guardians.get(id);
+      if (g?.available && g.position && !this.activeFor(id)) this.simulateAlert(g);
+    }
     for (const a of this.alerts) {
       if (a.status === "prise_en_charge" && !a.arrivedAt && now - Date.parse(a.guardianSeenAt!) > GUARDIAN_SILENCE_MS) {
         const silent = a.guardianId!;

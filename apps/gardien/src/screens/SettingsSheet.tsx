@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import type { GuardianApi, Hours, Profile } from "../api";
+import type { ClosedAppAlerts, useClosedAppAlerts } from "../notifications";
 import { Button, Group, Row, Title, page, text } from "../components/ui";
 import { colors } from "../theme";
 import { CharterSheet, TrainingSheet } from "./TrainingSheets";
@@ -10,6 +11,7 @@ const RADII = [
   { value: 400, label: "400 m" },
   { value: 800, label: "800 m" },
   { value: 1500, label: "1,5 km" },
+  { value: 3000, label: "3 km" },
 ];
 const HOURS: { value: Hours; label: string }[] = [
   { value: { start: 0, end: 0 }, label: "Toute la journée" },
@@ -18,9 +20,18 @@ const HOURS: { value: Hours; label: string }[] = [
   { value: { start: 20, end: 6 }, label: "20 h à 6 h" },
 ];
 
+const CLOSED_APP: Record<ClosedAppAlerts, string> = {
+  inconnu: "Vérification…",
+  actif: "Activé",
+  a_activer: "À activer",
+  refuse: "Autorisations manquantes",
+  indisponible: "Pas disponible ici : garde l'app ouverte",
+};
+
 export function SettingsSheet({
   api,
   profile,
+  closedApp,
   onChange,
   onRewards,
   onSignedOut,
@@ -28,6 +39,7 @@ export function SettingsSheet({
 }: {
   api: GuardianApi;
   profile: Profile;
+  closedApp: ReturnType<typeof useClosedAppAlerts>;
   onChange: (p: Profile) => void;
   onRewards: () => void;
   onSignedOut: () => void;
@@ -76,6 +88,13 @@ export function SettingsSheet({
             />
           }
         />
+        <Row
+          icon="phone-portrait"
+          color={colors.primary}
+          title="Être prévenu app fermée"
+          sub={CLOSED_APP[closedApp.status]}
+          onPress={closedApp.status === "a_activer" || closedApp.status === "refuse" ? closedApp.propose : undefined}
+        />
         <Choice
           icon="walk"
           color={colors.success}
@@ -99,7 +118,11 @@ export function SettingsSheet({
         <Row icon="school" color={colors.primary} title="Revoir la formation" onPress={() => setView("formation")} />
       </Group>
       <Text style={text.small}>
-        Ta position ne sert que lorsque tu es disponible ou en train d'aider. La personne aidée la voit seulement si tu es retenu.
+        Une alerte part d'abord des Gardiens les plus proches, puis s'étend jusqu'à la distance que tu as choisie.
+      </Text>
+      <Text style={text.small}>
+        Ta position ne sert que lorsque tu es disponible ou en train d'aider. App fermée, elle est arrondie à environ 250 m tant que tu n'aides
+        personne. La personne aidée la voit seulement si tu es retenu.
       </Text>
       <Button title="Ne plus être Gardien" kind="plainDanger" onPress={leave} />
     </ScrollView>

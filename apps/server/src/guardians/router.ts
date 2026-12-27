@@ -96,7 +96,10 @@ export function guardiansRouter(service: GuardianService, moderationToken?: stri
   r.get("/alertes/droit", (req, res) => res.json(service.permission(person(req))));
   r.post("/alertes", (req, res) => {
     const id = person(req);
-    res.status(201).json(service.personView(service.createAlert(id, parse(withPosition, req.body).position)));
+    const body = parse(withPosition.extend({ firstName: firstName.optional() }), req.body);
+    // Le prénom se donne au moment de l'alerte, alors que le compte peut dater de l'abonnement.
+    if (body.firstName) service.renamePerson(id, body.firstName);
+    res.status(201).json(service.personView(service.createAlert(id, body.position)));
   });
   r.get("/alertes/derniere", (req, res) => {
     const alert = service.latestAlert(person(req));
@@ -234,7 +237,7 @@ export function guardiansRouter(service: GuardianService, moderationToken?: stri
   if (service.options.demo) {
     r.post("/demo/alerte", (req, res) => {
       const g = me(req);
-      service.simulateAlert(g);
+      service.simulateAlert(g, parse(z.object({ delaySeconds: z.number().int().min(0).max(60).default(0) }), req.body ?? {}).delaySeconds);
       res.status(201).json(service.guardianState(g));
     });
     r.post("/demo/arrivee", (req, res) => res.json(service.simulateArrival(me(req))));
