@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Berger</title>
-<meta name="claude:search" content="Site de présentation de Berger, une application mobile de marche en ville. On compare deux trajets de nuit sur une vraie carte de Marseille, on touche les zones pour lire leur niveau de vigilance, et on découvre l'espace SOS, les offres et les limites de l'app. Page claire, bleu iOS, carte avec lampadaires jaunes. Site vitrine, landing page, en français sous le nom Berger, en anglais sous le nom Shepherd.">
+<meta name="claude:search" content="Site de présentation de Berger, une application mobile de marche en ville. On compare deux trajets sur une vraie carte de nuit de Marseille, dont les lampadaires s'allument le long du chemin, on touche les zones de quatre villes pour lire leur niveau de vigilance, et on découvre l'espace SOS, les offres et les limites de l'app. Accueil bleu nuit, puis page claire et bleu iOS. Site vitrine, landing page, en français sous le nom Berger, en anglais sous le nom Shepherd.">
 <meta name="description" content="Berger aide à marcher en ville la nuit : des trajets par les rues éclairées et filmées, et le niveau de vigilance autour de toi, partout en France. En développement.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="img/icone.png">
@@ -13,43 +13,62 @@
 <a class="skip" href="#contenu" data-t="skip">Aller au contenu</a>
 <header>
   <a class="brand" href="#top"><img src="img/icone.png" alt="" width="36" height="36"><span data-t="name">Berger</span></a>
-  <nav aria-label="Menu">
-    <a href="#zones" data-t="n1">Zones</a>
+  <nav aria-label="Menu" id="nav">
     <a href="#trajets" data-t="n2">Trajets</a>
+    <a href="#zones" data-t="n1">Zones</a>
     <a href="#sos">SOS</a>
     <a href="#gardiens" data-t="n3">Gardiens</a>
     <a href="#offres" data-t="n4">Offres</a>
     <a href="#questions" data-t="n5">Questions</a>
   </nav>
   <button id="langue" type="button" lang="en" aria-label="Read this site in English">English</button>
+  <button id="menu" type="button" aria-expanded="false" aria-controls="nav" data-t="menu">Menu</button>
 </header>
 
 <main id="contenu">
 <section class="hero" id="top">
+  <svg id="svg1" viewBox="-60 -40 860 1030" role="img" aria-labelledby="alt1"><title id="alt1" data-t="alt1">Carte de nuit du centre de Marseille avec le trajet du Vieux-Port à la place Castellane, ses lampadaires allumés et ses caméras en violet</title></svg>
   <div class="intro">
     <h1 data-t="h1">La nuit, rentre par les rues éclairées.</h1>
     <p class="lead" data-t="lead">Berger compare les trajets à pied et privilégie les rues avec des lampadaires et des caméras. Tu vois aussi le niveau de vigilance autour de toi, partout en France.</p>
-    <p class="status" data-t="status"><b>En développement.</b> L'app est testée sur iPhone et n'est pas encore sur l'App Store.</p>
-    <a class="btn" href="#trajets" data-t="cta">Voir comment un trajet est choisi</a>
-  </div>
-  <div class="map" id="carte1">
-    <svg id="svg1" viewBox="-60 -40 860 1030" role="img" aria-labelledby="alt1"><title id="alt1" data-t="alt1">Carte du centre de Marseille avec le trajet du Vieux-Port à la place Castellane, ses lampadaires en jaune et ses caméras en violet</title></svg>
     <div class="panel">
-      <h2 data-t="p1">Du Vieux-Port à Castellane</h2>
+      <h2 data-t="p1">Essaie : du Vieux-Port à Castellane, à Marseille</h2>
       <div id="choix" role="radiogroup" aria-label="Trajet"></div>
       <p class="key"><i class="dot lamp"></i><span data-t="k1">Lampadaire</span><i class="dot cam"></i><span data-t="k2">Caméra</span></p>
     </div>
+    <p class="status" data-t="status"><b>En développement.</b> L'app est testée sur iPhone et n'est pas encore sur l'App Store.</p>
   </div>
+</section>
+
+<section class="blue band" id="trajets">
+  <div class="two">
+    <div>
+      <h2 data-t="t1">Une minute de plus, 31 lampadaires de plus</h2>
+      <p class="lead" data-t="t2">Le trajet le plus court n'est pas toujours celui que tu veux prendre à minuit. Berger en propose jusqu'à trois et te laisse choisir. Voici les deux trajets de la carte.</p>
+      <div id="duel"></div>
+    </div>
+    <figure>
+      <div class="phone"><img src="img/navigation.webp" width="720" height="1565" loading="lazy" alt="L'app guide à pied dans Marseille : « Pars par La Canebière », 19 minutes restantes" data-alt="a1"></div>
+    </figure>
+  </div>
+  <dl>
+    <div><dt data-t="c1">Les lampadaires</dt><dd data-t="c1d">Ils comptent le plus la nuit, rue par rue. En plein jour, ils ne comptent pas. Une rue dont l'éclairage est inconnu n'est jamais présentée comme éclairée.</dd></div>
+    <div><dt data-t="c2">Les caméras</dt><dd data-t="c2d">L'app connaît l'emplacement de celles de la voie publique, jamais leurs images.</dd></div>
+    <div><dt data-t="c3">La vigilance</dt><dd data-t="c3d">Chaque zone traversée pèse dans le choix, et le passage le plus exposé est signalé avant le départ.</dd></div>
+    <div><dt data-t="c4">Le type de rue</dt><dd data-t="c4d">Une rue passante est préférée à un sentier. Les parcs qui ferment sont évités la nuit.</dd></div>
+  </dl>
+  <p class="facts" data-t="f1">Vérifié dans <b>1 483 communes</b>, de jour et de nuit : <b>55 320 trajets</b> trouvés sur 55 420 essais, <b>aucun</b> par une rue interdite aux piétons.</p>
 </section>
 
 <section class="zones band" id="zones">
   <div class="head">
     <h2 data-t="z1">Un niveau de vigilance tous les 170 mètres</h2>
-    <p data-t="z2">La carte découpe la France en petites zones, outre-mer compris. Chacune a un niveau, de « habituelle » à « très élevée », et l'app te dit pourquoi. Touche une zone de Marseille pour essayer.</p>
+    <p data-t="z2">La carte découpe la France en petites zones, outre-mer compris. Chacune a un niveau, de « habituelle » à « très élevée », et l'app te dit pourquoi. Choisis une ville, puis touche une zone.</p>
   </div>
+  <div class="villes" id="villes" role="group" aria-label="Ville"><button type="button" id="v-marseille">Marseille</button><button type="button" id="v-paris">Paris</button><button type="button" id="v-lyon">Lyon</button><button type="button" id="v-toulouse">Toulouse</button></div>
   <div class="zgrid">
     <div class="map" id="carte2">
-      <svg id="svg2" viewBox="-900 -760 2100 1720" preserveAspectRatio="xMidYMid slice" tabindex="0" role="application" aria-labelledby="alt2"><title id="alt2" data-t="alt2">Zones de vigilance du centre de Marseille. Flèches gauche et droite pour changer de zone.</title></svg>
+      <svg id="svg2" viewBox="-1050 -860 2100 1720" preserveAspectRatio="xMidYMid slice" tabindex="0" role="application" aria-labelledby="alt2"><title id="alt2" data-t="alt2">Zones de vigilance du centre-ville. Flèches gauche et droite pour changer de zone.</title></svg>
     </div>
     <div class="fiche">
       <div class="seg" role="group" id="heure"><button type="button" id="b-jour" data-t="day">Jour</button><button type="button" id="b-nuit" data-t="night">Nuit</button></div>
@@ -64,29 +83,6 @@
     </div>
   </div>
   <p class="limit" data-t="z4"><b>C'est une estimation.</b> Les chiffres officiels s'arrêtent à la commune, ou à l'arrondissement à Paris, Lyon et Marseille. À l'intérieur, l'app se fonde sur le type de lieu : commerces, bars le soir, gares, éclairage. Le niveau décrit un endroit à un moment, jamais les gens qui y vivent. Aucune donnée sociale n'est utilisée.</p>
-</section>
-
-<section class="blue band" id="trajets">
-  <div class="two">
-    <div>
-      <h2 data-t="t1">Une rue bien éclairée vaut bien une minute de plus</h2>
-      <p class="lead" data-t="t2">Le trajet le plus court n'est pas toujours celui que tu veux prendre à minuit. Berger en propose jusqu'à trois et te laisse choisir.</p>
-      <dl>
-        <dt data-t="c1">Les lampadaires</dt><dd data-t="c1d">Ils comptent le plus la nuit, rue par rue. En plein jour, ils ne comptent pas. Une rue dont l'éclairage est inconnu n'est jamais présentée comme éclairée.</dd>
-        <dt data-t="c2">Les caméras de voie publique</dt><dd data-t="c2d">L'app connaît leur emplacement, jamais leurs images.</dd>
-        <dt data-t="c3">Le niveau de vigilance</dt><dd data-t="c3d">Chaque zone traversée pèse dans le choix, et le passage le plus exposé est signalé avant le départ.</dd>
-        <dt data-t="c4">Le type de rue</dt><dd data-t="c4d">Une rue passante est préférée à un sentier. Les parcs qui ferment sont évités la nuit.</dd>
-      </dl>
-    </div>
-    <figure>
-      <div class="phone"><img src="img/navigation.webp" width="720" height="1565" loading="lazy" alt="L'app guide à pied dans Marseille : « Pars par La Canebière », 19 minutes restantes" data-alt="a1"></div>
-    </figure>
-  </div>
-  <div class="facts">
-    <p><b data-t="f1n">1 483</b><span data-t="f1">communes où les trajets ont été vérifiés, de jour et de nuit</span></p>
-    <p><b data-t="f2n">55 320</b><span data-t="f2">trajets trouvés sur 55 420 essais</span></p>
-    <p><b>0</b><span data-t="f3">trajet passant par une rue interdite aux piétons</span></p>
-  </div>
 </section>
 
 <section class="red band" id="sos">

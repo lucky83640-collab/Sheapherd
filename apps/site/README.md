@@ -9,6 +9,7 @@ cookie, aucun appel à un service extérieur. Pour le voir, ouvrir `index.html`.
 - `carte.js` : vraies données du centre de Marseille, calculées par le serveur le 27 décembre 2026 : trajets de nuit du
   Vieux-Port à Castellane, lampadaires, caméras, niveaux de vigilance de jour et de nuit. Rues et caméras
   © les contributeurs d'OpenStreetMap (ODbL), mer : IGN BD TOPO, lampadaires et statistiques : Licence Ouverte.
+- `villes/` : zones et rues de Paris, Lyon et Toulouse, chargées seulement quand on choisit la ville. Mêmes sources.
 - `img/` : captures de l'app et logo.
 - `inter.woff2` : police Inter (licence SIL OFL 1.1), hébergée ici pour ne rien demander à Google.
 
