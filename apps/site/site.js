@@ -3,7 +3,6 @@ const $ = (id) => document.getElementById(id);
 
 // Le français est dans index.html. Ici, seulement l'anglais, avec les mêmes clés (data-t).
 const EN = {
-  name: "Shepherd",
   skip: "Skip to content", n1: "Areas", n2: "Routes", n3: "Guardians", n4: "Plans", n5: "Questions",
   h1: "At night, walk home on <span class='nb'>well-lit</span> streets.",
   lead: "Shepherd compares walking routes and favours streets with street lamps and cameras. It also shows the vigilance level around you. For now, it covers France.",
@@ -39,7 +38,7 @@ const EN = {
   q0: "Questions", q1: "When can I install it?",
   q1r: "There is no date yet. The app runs on a test iPhone, and its server is not online for the public yet.",
   q6: "Does it work outside France?",
-  q6r: "Not yet. Areas and routes only cover France today, overseas territories included. Other countries are planned, with no date so far. In France, the app is called Berger.",
+  q6r: "Not yet. Areas and routes only cover France today, overseas territories included. Other countries are planned, with no date so far.",
   q2: "What happens to my location?",
   q2r: "The server receives the area on screen, your starting point when you ask for a route, and your position if you leave the route, to recalculate it. It does not store them. Address searches go through the French mapping agency, IGN. An incident report also sends your position. With the widget, your last position stays on your phone.",
   q3: "Where does the data come from?",
@@ -198,7 +197,6 @@ function setLang(l) {
   lang = l;
   const en = l === "en";
   document.documentElement.lang = l;
-  document.title = en ? "Shepherd" : "Berger"; // nom en France, nom ailleurs
   document.querySelectorAll("[data-t]").forEach((e) => (e.innerHTML = (en ? EN : FR)[e.dataset.t]));
   document.querySelectorAll("[data-alt]").forEach((e) => (e.alt = (en ? EN_ALT : FR_ALT)[e.dataset.alt]));
   const b = $("langue");

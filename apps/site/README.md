@@ -1,6 +1,4 @@
-# Site de Berger / Shepherd
-
-L'app s'appelle **Berger** en France et **Shepherd** ailleurs : la version française du site dit Berger, l'anglaise Shepherd.
+# Site de Shepherd
 
 Site de présentation, en français et en anglais. HTML, CSS et JavaScript simples : aucun build, aucune dépendance, aucun
 cookie, aucun appel à un service extérieur. Pour le voir, ouvrir `index.html`.
