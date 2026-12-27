@@ -149,6 +149,18 @@ describe("Vigilance", () => {
     expect(labels).not.toMatch(/SSMSI/);
   });
 
+  it.each([
+    ["Amsterdam", 52.3731, 4.8926, "Amsterdam", /CBS/],
+    ["New York", 40.758, -73.9855, "Manhattan", /NYPD/],
+    ["Chicago", 41.8837, -87.6289, "Chicago", /Chicago Police/],
+    ["Toronto", 43.6561, -79.3802, null, /Open Government Licence – Ontario/],
+  ])("couvre %s", async (_name, lat, lng, area, source) => {
+    const res = await request(app).get("/vigilance").query(around(lat, lng));
+    const cells = res.body.cells as Cell[];
+    expect(cells.some((c) => c.level !== null && (area === null || c.area === area))).toBe(true);
+    expect(res.body.sources.map((s: { label: string }) => s.label).join()).toMatch(source);
+  });
+
   it("couvre la Colombie par municipalité, avec ses propres sources", async () => {
     const res = await request(app).get("/vigilance").query(around(4.6, -74.075, 0.03));
     const cells = res.body.cells as Cell[];

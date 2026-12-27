@@ -2,7 +2,7 @@
 """
 Télécharge les lieux d'un pays (commerces, bars, gares…) publiés par Overture Maps.
 
-Usage : python3 lieux.py <dossier> <pays> <sud> <ouest> <nord> <est>
+Usage : python3 lieux.py <dossier> <pays> <sud> <ouest> <nord> <est> [<sud> <ouest> <nord> <est>…]
 Exemple : python3 lieux.py /tmp/pays GB 49.8 -8.7 60.9 1.8
 Dépendances : pip install pyarrow
 
@@ -13,6 +13,8 @@ Aucun nom de lieu n'est gardé.
 import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from functools import reduce
+from operator import or_
 from pathlib import Path
 
 import pyarrow as pa
@@ -23,14 +25,16 @@ import pyarrow.parquet as pq
 
 RELEASE = "2026-12-16.0"
 out, country = Path(sys.argv[1]), sys.argv[2]
-south, west, north, east = map(float, sys.argv[3:7])
+numbers = list(map(float, sys.argv[3:]))
+boxes = [numbers[i : i + 4] for i in range(0, len(numbers), 4)]
 
 s3 = fs.S3FileSystem(anonymous=True, region="us-west-2", proxy_options=os.environ.get("HTTPS_PROXY") or None)
 places = ds.dataset(f"overturemaps-us-west-2/release/{RELEASE}/theme=places/type=place/", filesystem=s3, format="parquet")
-inside = (
+within = lambda south, west, north, east: (
     (ds.field("bbox", "xmin") >= west) & (ds.field("bbox", "xmax") <= east)
     & (ds.field("bbox", "ymin") >= south) & (ds.field("bbox", "ymax") <= north)
 )
+inside = reduce(or_, (within(*box) for box in boxes))
 columns = {
     "lat": ds.field("bbox", "ymin"),
     "lng": ds.field("bbox", "xmin"),

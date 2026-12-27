@@ -55,11 +55,15 @@ def read_places(path):
     return dict(out)
 
 
-def area_index(facts, person_years):
-    """Même indice qu'en France : moyenne géométrique des (faits + 5) / (attendus au taux national + 5)."""
+def area_index(facts, person_years, national=None):
+    """
+    Même indice qu'en France : moyenne géométrique des (faits + 5) / (attendus au taux national + 5).
+    national : taux officiels par habitant et par an, si l'on n'a que quelques villes du pays.
+    """
     n = len(next(iter(facts.values())))
-    total = sum(person_years[a] for a in facts)
-    national = [sum(f[k] for f in facts.values()) / total for k in range(n)]
+    if national is None:
+        total = sum(person_years[a] for a in facts)
+        national = [sum(f[k] for f in facts.values()) / total for k in range(n)]
     print("Taux nationaux pour 1 000 hab. et par an :", [round(1000 * x, 2) for x in national])
     return {
         a: round(math.exp(sum(math.log((f[k] + SMOOTHING) / (national[k] * person_years[a] + SMOOTHING)) for k in range(n)) / n), 2)
@@ -85,6 +89,12 @@ def measured_intensity(facts, cells):
 def place_effect(activity):
     """Pays sans positions publiées : effet estimé d'après le type de lieu, comme en France (packages/core)."""
     return {c: 1.35 if s >= 60 else 1.2 if s >= 25 else 0.9 if s < 8 else 1.0 for c, (_n, s, _b) in activity.items()}
+
+
+def keep_near(activity, facts, rings=2):
+    """Ville sans contour : ne garde que les lieux à environ 600 m d'un fait enregistré (le reste est une autre commune)."""
+    near = {x for c in facts for x in h3.grid_disk(c, rings)}
+    return {c: a for c, a in activity.items() if c in near}
 
 
 def level(value):

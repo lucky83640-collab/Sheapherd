@@ -55,6 +55,30 @@ Les commerces et bars viennent du thème « places » d'Overture Maps (CDLA-Perm
 - **Licence CC BY-SA 4.0** : le dossier `data/pays/CO` est lui aussi sous CC BY-SA 4.0, à garder séparé des autres pays.
 - 13 petites municipalités n'ont pas de chiffres ou pas de population : « Pas de données ».
 
+### Pays-Bas (NL)
+
+- **Faits** : politie et CBS, 2023-2025, par quartier (14 820 *buurten*), CC BY 4.0. Indicateurs : violences et violences
+  sexuelles, vols avec violence dans la rue, vols à la tire. Les faits d'un quartier sont répartis entre ses cellules
+  selon l'activité.
+- Les fiches de quartier de CBS contiennent l'origine et les revenus des habitants : le script ne lit que leur nombre.
+
+### États-Unis (US) : New York et Chicago ; Canada (CA) : Toronto
+
+- **Faits** localisés, 2023-2025 : NYPD, Chicago Police Department, Toronto Police Service. Indicateurs : vols avec violence
+  et violences. New York et Chicago : violences aggravées seulement, comme le taux du FBI ; Toronto : toutes les voies de fait.
+- Il n'y a pas de base nationale par quartier : **la moyenne du pays vient des taux nationaux officiels** (FBI,
+  Statistique Canada). Ces grandes villes ressortent donc plus haut que si on les comparait à elles-mêmes.
+- Ailleurs dans ces pays : pas de zones affichées.
+- Conditions à respecter : ne jamais chercher l'adresse exacte d'un fait (Chicago), ne pas utiliser les noms ou logos des
+  polices comme une approbation. Chicago et New York ne nomment pas de licence type, seulement des conditions
+  d'utilisation : **à faire relire avant un lancement commercial**.
+
+## Pays écartés pour l'instant
+
+- **Mexico, Victoria (Australie)** : les données existent, mais les portails refusent les connexions du script.
+- **Nouvelle-Galles du Sud (Australie)** : chiffres par quartier disponibles (BOCSAR, CC BY) ; il manque les contours et la
+  population des quartiers (bureau australien des statistiques).
+
 ## Mettre à jour
 
 ```
@@ -63,6 +87,13 @@ python3 apps/server/scripts/pays/royaume_uni.py <archive.zip> <dossier>/lieux-GB
 
 python3 apps/server/scripts/pays/lieux.py <dossier> CO -4.3 -82 13.5 -66.8
 python3 apps/server/scripts/pays/colombie.py <dossier>/lieux-CO.parquet
+
+python3 apps/server/scripts/pays/lieux.py <dossier> NL 50.7 3.3 53.6 7.3
+python3 apps/server/scripts/pays/pays_bas.py <dossier>/lieux-NL.parquet
+
+python3 apps/server/scripts/pays/lieux.py <dossier> US 40.45 -74.3 40.95 -73.65 41.6 -87.95 42.05 -87.5
+python3 apps/server/scripts/pays/lieux.py <dossier> CA 43.55 -79.65 43.87 -79.1
+python3 apps/server/scripts/pays/amerique_nord.py <dossier>
 ```
 
 Ajouter un pays : un script qui prépare `facts`, `area_of` et `areas`, puis appelle `commun.write`. Le serveur prend tout
