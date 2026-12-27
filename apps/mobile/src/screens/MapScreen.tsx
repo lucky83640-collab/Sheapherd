@@ -140,6 +140,7 @@ export function MapScreen() {
 
   const cells = useMemo(() => vigilance?.cells ?? [], [vigilance]);
   const kind = vigilance?.kind ?? "cellule";
+  const legendTitle = vigilance?.legend ?? VIEW_STYLE[kind].legend;
   const screen = useWindowDimensions();
   const labels = useMemo(
     () => pickLabels(kind, cells, vigilance?.hotSpots ?? [], region, screen),
@@ -449,7 +450,7 @@ export function MapScreen() {
                 ) : null}
                 {showVigilance && (
                   <>
-                    {VIEW_STYLE[kind].legend && <Text style={styles.legendTitle}>{VIEW_STYLE[kind].legend}</Text>}
+                    {legendTitle && <Text style={styles.legendTitle}>{legendTitle}</Text>}
                     <LegendRow color={vigilanceSolid[0]} label="Vigilance habituelle" />
                     <LegendRow color={vigilanceSolid[1]} label="Vigilance légère" />
                     <LegendRow color={vigilanceSolid[2]} label="Vigilance modérée" />
@@ -468,7 +469,7 @@ export function MapScreen() {
                   </View>
                 )}
                 {showVigilance && !loading && !error && vigilance && cells.length === 0 && (
-                  <Text style={styles.legendHint}>Pas de zones ici : Shepherd couvre la France</Text>
+                  <Text style={styles.legendHint}>Pas encore de zones ici</Text>
                 )}
                 {(loading || routing) && <ActivityIndicator size="small" color={colors.primary} />}
               </View>
@@ -574,7 +575,7 @@ function CellDetails({
         </Pressable>
       </View>
       <Text style={styles.muted}>
-        {[cell.quartier, cell.area, wide ? VIEW_STYLE[response.kind].scope : null, response?.night ? "de nuit" : "de jour"].filter(Boolean).join(" · ")}
+        {[cell.quartier, cell.area, wide ? (response.legend ? "niveau courant de la zone" : VIEW_STYLE[response.kind].scope) : null, response?.night ? "de nuit" : "de jour"].filter(Boolean).join(" · ")}
       </Text>
       {cell.factors.map((f) => (
         <Text key={f.label} style={styles.info}>

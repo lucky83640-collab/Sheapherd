@@ -59,6 +59,8 @@ export interface VigilanceResponse {
   truncated: boolean;
   kind: ViewKind;
   hotSpots: HotSpot[];
+  /** Titre de la légende hors de France, sinon null. Absent des serveurs plus anciens. */
+  legend?: string | null;
   sources: VigilanceSource[];
   cells: VigilanceCell[];
 }

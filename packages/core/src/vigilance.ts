@@ -87,6 +87,10 @@ export const MIN_DISTINCT_REPORTERS = 3;
 /** Poids du prior de lissage, en « signalements fictifs ». */
 export const SMOOTHING_K = 5;
 
+const BARS_EFFECT = 1.2;
+const BARS_LABEL = "Plusieurs bars ouverts le soir";
+const REPORTS_LABEL = "Signalements récents d'utilisatrices et utilisateurs";
+
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
 /** Effet du prior officiel : racine de l'indice, bornée entre 0,7 et 1,6. */
@@ -113,7 +117,7 @@ export function placeEffect(p: Place, night: boolean): { effect: number; factors
   else if (p.shops >= 25) apply("Rues commerçantes fréquentées", 1.2);
   else if (p.shops < 8 && !night) apply(p.establishments > 0 ? "Secteur calme" : "Secteur peu bâti", 0.9);
   if (isHub(p)) apply(p.station ? "Gare et correspondances" : "Pôle de transport", 1.15);
-  if (night && p.bars >= 4) apply("Plusieurs bars ouverts le soir", 1.2);
+  if (night && p.bars >= 4) apply(BARS_LABEL, BARS_EFFECT);
   return { effect, factors };
 }
 
@@ -184,10 +188,54 @@ export function cellVigilance(cell: CellInput, ctx: VigilanceContext, night: boo
     const label = cell.lamps == null ? "Éclairage public probablement éteint en cœur de nuit" : l < 1 ? "Rue bien éclairée la nuit" : "Peu d'éclairage la nuit";
     factors.push({ label, effect: l });
   }
-  if (r !== 1) factors.push({ label: "Signalements récents d'utilisatrices et utilisateurs", effect: round(r) });
+  if (r !== 1) factors.push({ label: REPORTS_LABEL, effect: round(r) });
   // Sans chiffre officiel ni signalements suffisants, on n'invente pas de niveau.
   if (!known && r === 1) return { level: null, label: NO_DATA_LABEL, value: null, factors };
   const value = round(((p * place.effect) / ctx.averagePlace) * (night ? NIGHT_EFFECT : 1) * l * r);
+  const level = valueToLevel(value);
+  return { level, label: VIGILANCE_LABELS[level], value, factors };
+}
+
+/** Cellule d'un pays hors de France (docs/VIGILANCE-MONDE.md). */
+export interface CountryCellInput {
+  /** District et son indice (1 = moyenne de SON pays) ; undefined ou rate null : pas de chiffres. */
+  prior: AreaPrior | undefined;
+  /** Effet du lieu, déjà rapporté à la moyenne du district. */
+  local: number;
+  /** L'effet du lieu vient-il de faits localisés par la police ? Sinon, du type de lieu. */
+  measured: boolean;
+  /** Au moins 4 bars dans la cellule. */
+  bars: boolean;
+  incidents: Incident[];
+}
+
+/** Même échelle et mêmes seuils qu'en France ; l'éclairage n'y est pas connu. */
+export function countryCellVigilance(cell: CountryCellInput, night: boolean, now = new Date()): CellVigilance {
+  const known = cell.prior?.rate != null;
+  // Sans moyenne de signalements par pays, on attend un signalement par cellule : effet prudent.
+  const reports = reportsEffect(cell.incidents, 1, now);
+  if (!known && reports === 1) {
+    return { level: null, label: NO_DATA_LABEL, value: null, factors: [{ label: "Pas de chiffres officiels publiés ici", effect: 1 }] };
+  }
+  const p = priorEffect(cell.prior);
+  const factors: VigilanceFactor[] = [];
+  if (known) factors.push({ label: `Statistiques officielles : ${cell.prior!.name}`, effect: round(p) });
+  if (known && cell.local !== 1) {
+    factors.push({
+      label: cell.measured
+        ? cell.local > 1 ? "Plus de faits enregistrés ici que dans le reste du district" : "Moins de faits enregistrés ici que dans le reste du district"
+        : cell.local > 1 ? "Lieu plus fréquenté que le reste du district" : "Lieu plus calme que le reste du district",
+      effect: cell.local,
+    });
+  }
+  let value = p * (known ? cell.local : 1);
+  if (night) {
+    value *= NIGHT_EFFECT * (cell.bars ? BARS_EFFECT : 1);
+    if (cell.bars) factors.push({ label: BARS_LABEL, effect: BARS_EFFECT });
+    factors.push({ label: "Nuit", effect: NIGHT_EFFECT });
+  }
+  if (reports !== 1) factors.push({ label: REPORTS_LABEL, effect: round(reports) });
+  value = round(value * reports);
   const level = valueToLevel(value);
   return { level, label: VIGILANCE_LABELS[level], value, factors };
 }

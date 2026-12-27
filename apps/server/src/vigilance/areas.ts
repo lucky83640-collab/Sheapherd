@@ -36,7 +36,7 @@ interface Area {
   levels: AreaLevels;
 }
 
-const MAX_HOT_SPOTS = 12;
+export const MAX_HOT_SPOTS = 12;
 const size = (b: BBox) => (b.north - b.south) * (b.east - b.west);
 const overlaps = (a: BBox, b: BBox) => a.south <= b.north && a.north >= b.south && a.west <= b.east && a.east >= b.west;
 
@@ -107,11 +107,11 @@ export class AreaLayer {
   }
 
   /** Villes du rectangle qui ont le plus d'activité en zone élevée : la moyenne ne doit pas les cacher. */
-  hot(bbox: BBox, night: boolean): HotSpot[] {
-    const out: HotSpot[] = [];
-    for (const [name, lat, lng, level] of this.hotSpots[night ? "night" : "day"]) {
+  hot(bbox: BBox, night: boolean): (HotSpot & { weight: number })[] {
+    const out: (HotSpot & { weight: number })[] = [];
+    for (const [name, lat, lng, level, weight] of this.hotSpots[night ? "night" : "day"]) {
       if (lat < bbox.south || lat > bbox.north || lng < bbox.west || lng > bbox.east) continue;
-      out.push({ name, position: { lat, lng }, level, label: VIGILANCE_LABELS[level] });
+      out.push({ name, position: { lat, lng }, level, label: VIGILANCE_LABELS[level], weight });
       if (out.length === MAX_HOT_SPOTS) break;
     }
     return out;
