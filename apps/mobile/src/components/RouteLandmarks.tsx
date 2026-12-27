@@ -7,6 +7,8 @@ import type { LatLng, PlannedRoute } from "../api";
 /** Au-delà, la carte ralentit et les points se touchent : on attend que l'on zoome. */
 const MAX_LAMPS = 400;
 const MAX_CAMERAS = 60;
+/** Hauteur de carte (degrés, ~900 m) au-delà de laquelle les icônes de caméra se touchent et cachent le trajet : simples points. */
+const CAMERA_ICON_MAX_DELTA = 0.008;
 
 const inside = (r: Region) => (p: LatLng) =>
   Math.abs(p.lat - r.latitude) <= r.latitudeDelta * 0.6 && Math.abs(p.lng - r.longitude) <= r.longitudeDelta * 0.6;
@@ -17,6 +19,7 @@ export const RouteLandmarks = memo(function RouteLandmarks({ route, region }: { 
   const cameras = (route.cameraPositions ?? []).filter(inside(region));
   // Rayon en mètres : environ 3 points d'écran, quel que soit le zoom.
   const radius = Math.min(12, Math.max(1.5, region.latitudeDelta * 450));
+  const icons = region.latitudeDelta <= CAMERA_ICON_MAX_DELTA;
   return (
     <>
       {lamps.length <= MAX_LAMPS &&
@@ -34,15 +37,20 @@ export const RouteLandmarks = memo(function RouteLandmarks({ route, region }: { 
       {cameras.length <= MAX_CAMERAS &&
         cameras.map((p) => (
           <Marker
-            key={`c${p.lat},${p.lng}`}
+            // L'aspect du repère est figé (tracksViewChanges) : la clé change avec lui pour le redessiner.
+            key={`${icons ? "c" : "d"}${p.lat},${p.lng}`}
             coordinate={{ latitude: p.lat, longitude: p.lng }}
             anchor={{ x: 0.5, y: 0.5 }}
             title="Caméra de voie publique"
             tracksViewChanges={false}
           >
-            <View style={styles.camera}>
-              <Ionicons name="videocam" size={11} color="#FFFFFF" />
-            </View>
+            {icons ? (
+              <View style={styles.camera}>
+                <Ionicons name="videocam" size={11} color="#FFFFFF" />
+              </View>
+            ) : (
+              <View style={styles.cameraDot} />
+            )}
           </Marker>
         ))}
     </>
@@ -60,4 +68,5 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: "#FFFFFF",
   },
+  cameraDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: "#5856D6", borderWidth: 1, borderColor: "#FFFFFF" },
 });
