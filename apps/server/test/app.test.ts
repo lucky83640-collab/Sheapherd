@@ -199,9 +199,38 @@ describe("Itinéraires (rues OpenStreetMap)", () => {
     expect(texts.at(-1)).toBe("Tu arrives à destination");
   });
 
-  it("refuse un point en mer", async () => {
-    const res = await request(app).get("/itineraires").query({ from: vieuxPort, to: "43.27,5.30" });
+  it("annonce l'éclairage connu et inconnu sans les confondre", async () => {
+    const res = await request(app).get("/itineraires").query({ from: vieuxPort, to: castellane, night: "true" });
+    for (const r of res.body.routes) {
+      expect(r.litShare + r.litUnknownShare).toBeLessThanOrEqual(1.01);
+      expect(r.litUnknownShare).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it("refuse de faire marcher plus de 20 km", async () => {
+    const res = await request(app).get("/itineraires").query({ from: vieuxPort, to: "43.5297,5.4474" });
     expect(res.status).toBe(422);
+    expect(res.body.error).toMatch(/20 km/);
+  });
+
+  it("dit ce qui est couvert quand le départ est hors du réseau", async () => {
+    const res = await request(app).get("/itineraires").query({ from: "43.20,5.30", to: "43.21,5.31" });
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe("depart_hors_zone");
+    expect(res.body.error).toMatch(/Les trajets couvrent /);
+  });
+
+  it("refuse un point en mer", async () => {
+    const res = await request(app).get("/itineraires").query({ from: vieuxPort, to: "43.25,5.33" });
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe("arrivee_hors_zone");
+  });
+
+  it("ne fait pas marcher jusqu'à une île", async () => {
+    // Îles du Frioul : des rues, mais aucun chemin à pied depuis le Vieux-Port.
+    const res = await request(app).get("/itineraires").query({ from: vieuxPort, to: "43.2795,5.3045" });
+    expect(res.status).toBe(404);
+    expect(res.body.error).toMatch(/île/);
   });
 
   it("refuse des coordonnées mal formées", async () => {

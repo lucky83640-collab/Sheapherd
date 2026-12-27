@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAdjacency, planRoutes, type NavGraph } from "../src/index.js";
+import { EDGE_CLOSED_AT_NIGHT, EDGE_FAST_ROAD, LIT_UNKNOWN, buildAdjacency, planRoutes, type NavGraph } from "../src/index.js";
 
 /**
  * Deux chemins de A (0) à D (3) :
@@ -12,10 +12,6 @@ function graph(): NavGraph {
   const edgeFrom = new Int32Array([0, 1, 0, 2]);
   const edgeTo = new Int32Array([1, 3, 2, 3]);
   const { adjOffset, adjEdge } = buildAdjacency(4, edgeFrom, edgeTo);
-  const geom = (a: number, b: number) => [
-    { lat: nodeLat[a], lng: nodeLng[a] },
-    { lat: nodeLat[b], lng: nodeLng[b] },
-  ];
   return {
     nodeLat,
     nodeLng,
@@ -25,13 +21,14 @@ function graph(): NavGraph {
     edgeFootfall: new Float32Array([0.1, 0.1, 0.85, 0.85]),
     edgeLit: new Uint8Array([0, 0, 1, 1]),
     edgeCameras: new Uint8Array([0, 0, 1, 1]),
-    edgeCameraIds: [[], [], [7], [7]],
+    edgeCameraIds: new Map([[2, [7]], [3, [7]]]),
     edgeVigilanceDay: new Uint8Array([1, 1, 1, 1]),
     edgeVigilanceNight: new Uint8Array([2, 2, 1, 1]),
     edgeMainStreet: new Uint8Array([0, 0, 1, 1]),
     edgeName: new Int32Array([0, 0, 1, 1]),
     names: ["Traverse sombre", "Boulevard éclairé"],
-    edgeGeometry: [geom(0, 1), geom(1, 3), geom(0, 2), geom(2, 3)],
+    geomCoords: new Int32Array(0),
+    geomOffset: new Int32Array(5),
     adjOffset,
     adjEdge,
   };
@@ -91,5 +88,31 @@ describe("planRoutes", () => {
     const safe = planRoutes(graph(), A, D, true).at(-1)!;
     expect(safe.steps[0].instruction).toBe("Pars par boulevard éclairé");
     expect(safe.steps.at(-1)!.type).toBe("arrivee");
+  });
+
+  it("n'affirme pas qu'une rue est éclairée quand on ne le sait pas", () => {
+    const g = graph();
+    g.edgeLit.fill(LIT_UNKNOWN);
+    const [route] = planRoutes(g, A, D, true);
+    expect(route.litShare).toBe(0);
+    expect(route.litUnknownShare).toBe(1);
+    expect(route.reasons).toContain("Éclairage non renseigné sur 100 % du trajet");
+    expect(route.reasons.join()).not.toMatch(/trajet éclairé/);
+  });
+
+  it("n'emprunte pas la nuit un passage fermé la nuit", () => {
+    const g = graph();
+    g.edgeFlags = new Uint8Array([EDGE_CLOSED_AT_NIGHT, 0, 0, 0]);
+    expect(planRoutes(g, A, D, false)[0].lengthMeters).toBe(400);
+    expect(planRoutes(g, A, D, true)[0].lengthMeters).toBe(440);
+  });
+
+  it("évite et signale une route rapide sans trottoir", () => {
+    const g = graph();
+    g.edgeFlags = new Uint8Array([EDGE_FAST_ROAD, EDGE_FAST_ROAD, 0, 0]);
+    const [fast, safe] = planRoutes(g, A, D, false);
+    expect(fast.fastRoadMeters).toBe(400);
+    expect(fast.worst?.reasons).toContain("route rapide sans trottoir");
+    expect(safe.fastRoadMeters).toBe(0);
   });
 });

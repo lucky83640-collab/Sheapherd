@@ -12,6 +12,12 @@ export const ROUTE_COLORS: Record<PlannedRoute["profile"], string> = {
 export const formatDistance = (m: number) =>
   m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`;
 
+/** On dit « inconnu » quand l'éclairage de la plus grande partie du trajet n'est pas renseigné. */
+const lightingLabel = (r: PlannedRoute) =>
+  r.litUnknownShare > 0.5
+    ? "éclairage inconnu"
+    : `${Math.round(r.litShare * 100)} % éclairé${r.litUnknownShare >= 0.1 ? `, ${Math.round(r.litUnknownShare * 100)} % inconnu` : ""}`;
+
 /** Liste des trajets proposés (distance, durée, éclairage) et bouton Démarrer. */
 export function RoutePanel({
   routes,
@@ -54,13 +60,18 @@ export function RoutePanel({
               <Text style={styles.rowLabel}>{r.label}</Text>
               <Text style={styles.rowSub}>
                 {formatDistance(r.lengthMeters)} · {Math.round(r.mainStreetShare * 100)} % grandes rues
-                {night ? ` · ${Math.round(r.litShare * 100)} % éclairé` : ""}
+                {night ? ` · ${lightingLabel(r)}` : ""}
               </Text>
             </View>
             <Text style={styles.time}>{r.durationMinutes} min</Text>
           </Pressable>
         );
       })}
+      {route.fastRoadMeters >= 20 && (
+        <Text style={styles.warning}>
+          {formatDistance(route.fastRoadMeters)} sur une route rapide sans trottoir : marche face aux voitures, bien visible.
+        </Text>
+      )}
       {route.worst && (
         <Text style={styles.warning}>
           Passage le plus exposé : {route.worst.name ?? "une petite voie"} ({route.worst.lengthMeters} m

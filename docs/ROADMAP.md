@@ -9,7 +9,7 @@
 
 ## v0.2 Données réelles
 - [ ] Base PostgreSQL + PostGIS
-- [x] Import OpenStreetMap (rues, éclairage, caméras) pour une première ville
+- [x] Import OpenStreetMap (rues, éclairage, caméras) pour toute la France, trajets vérifiés
 - [ ] Import des données ouvertes de délinquance
 - [x] Itinéraire entre deux adresses (géocodage)
 - [x] Indications de rue et recalcul du trajet quand on s'en écarte
