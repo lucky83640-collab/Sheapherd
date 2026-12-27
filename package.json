@@ -11,6 +11,6 @@
     "dev:server": "npm run build -w @sheapherd/core && npm run dev -w @sheapherd/server",
     "typecheck": "npm run build -w @sheapherd/core && npm run typecheck -w @sheapherd/server"
   },
-  "engines": { "node": ">=20" },
+  "engines": { "node": ">=22.13" },
   "license": "UNLICENSED"
 }
