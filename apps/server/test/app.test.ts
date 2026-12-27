@@ -207,6 +207,15 @@ describe("Itinéraires (rues OpenStreetMap)", () => {
     }
   });
 
+  it("donne la position des lampadaires et des caméras le long du trajet", async () => {
+    const res = await request(app).get("/itineraires").query({ from: vieuxPort, to: castellane, night: "true" });
+    for (const r of res.body.routes) {
+      expect(r.lampPositions.length).toBeGreaterThan(40);
+      expect(r.cameraPositions).toHaveLength(r.cameras);
+      expect(r.lampPositions[0].lat).toBeCloseTo(43.29, 1);
+    }
+  });
+
   it("refuse de faire marcher plus de 20 km", async () => {
     const res = await request(app).get("/itineraires").query({ from: vieuxPort, to: "43.5297,5.4474" });
     expect(res.status).toBe(422);

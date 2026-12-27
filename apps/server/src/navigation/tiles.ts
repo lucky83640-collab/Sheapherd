@@ -14,7 +14,7 @@ export interface StreetTile {
   edgeFrom: Int32Array;
   edgeTo: Int32Array;
   edgeClass: Uint8Array;
-  /** Bits 0-1 : éclairage ; puis EDGE_FAST_ROAD, EDGE_CLOSED_AT_NIGHT, EDGE_IN_PARK. */
+  /** Bits 0-1 : éclairage ; puis EDGE_FAST_ROAD, EDGE_CLOSED_AT_NIGHT, EDGE_IN_PARK ; bits 5-7 : densité de lampadaires. */
   edgeFlags: Uint8Array;
   edgeName: Int32Array;
   edgeLength: Float32Array;
@@ -25,6 +25,10 @@ export interface StreetTile {
   cameras: Map<number, number[]>;
   names: string[];
   cells: string[];
+  /** Lampadaires de la tuile, du sud au nord, en 1e-5 degré [lat, lng…]. Vide avec d'anciens fichiers. */
+  lampPoints: Int32Array;
+  /** Position des caméras proches des rues de la tuile, par numéro, en 1e-5 degré. */
+  cameraPoints: Map<number, [number, number]>;
 }
 
 export interface StreetIndex {
@@ -68,7 +72,11 @@ function decode(key: string, raw: Buffer): StreetTile {
     at += n;
     return r;
   });
-  const [names, cells] = JSON.parse(raw.toString("utf8", at)) as [string[], string[]];
+  const [names, cells, lamps = [], cameraList = []] = JSON.parse(raw.toString("utf8", at)) as [
+    string[], string[], number[]?, [number, number, number][]?,
+  ];
+  const lampPoints = Int32Array.from(lamps);
+  for (let i = 2; i < lampPoints.length; i++) lampPoints[i] += lampPoints[i - 2];
   const nodeCount = head.u();
   const m = head.u();
   const sharedCount = head.u();
@@ -84,7 +92,8 @@ function decode(key: string, raw: Buffer): StreetTile {
     shared[2 * i + 1] = sharedR.u();
   }
   const t: StreetTile = {
-    key, nodeCount, edgeCount: m, nodes, shared, names, cells,
+    key, nodeCount, edgeCount: m, nodes, shared, names, cells, lampPoints,
+    cameraPoints: new Map(cameraList.map(([id, lat, lng]) => [id, [lat, lng]])),
     edgeFrom: new Int32Array(m),
     edgeTo: new Int32Array(m),
     edgeClass: new Uint8Array(m),

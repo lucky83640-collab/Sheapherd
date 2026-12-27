@@ -161,6 +161,64 @@ export class StreetNetwork {
     return keys;
   }
 
+  /**
+   * Lampadaires et caméras connus le long d'un trajet, pour les montrer sur la carte.
+   * Mêmes distances que pour le calcul : 30 m de part et d'autre.
+   */
+  landmarks(route: PlannedRoute, graph: NavGraph): { lamps: LatLng[]; cameras: LatLng[] } {
+    const deg = this.file.index.tileDegrees;
+    const line = route.positions;
+    const ky = 111_195;
+    const kx = 111_320 * Math.cos((line[0].lat * Math.PI) / 180);
+    // Segments du trajet rangés par case de 60 m : un point n'est comparé qu'aux segments voisins.
+    const size = 60;
+    const cells = new Map<string, number[]>();
+    const xy = line.map((p) => [(p.lng - line[0].lng) * kx, (p.lat - line[0].lat) * ky]);
+    for (let i = 1; i < xy.length; i++) {
+      const [[ax, ay], [bx, by]] = [xy[i - 1], xy[i]];
+      for (let y = Math.floor((Math.min(ay, by) - 30) / size); y <= Math.floor((Math.max(ay, by) + 30) / size); y++) {
+        for (let x = Math.floor((Math.min(ax, bx) - 30) / size); x <= Math.floor((Math.max(ax, bx) + 30) / size); x++) {
+          const k = `${y}_${x}`;
+          const l = cells.get(k);
+          if (l) l.push(i);
+          else cells.set(k, [i]);
+        }
+      }
+    }
+    const near = (lat: number, lng: number) => {
+      const px = (lng - line[0].lng) * kx;
+      const py = (lat - line[0].lat) * ky;
+      return (cells.get(`${Math.floor(py / size)}_${Math.floor(px / size)}`) ?? []).some((i) => {
+        const [[ax, ay], [bx, by]] = [xy[i - 1], xy[i]];
+        const [dx, dy] = [bx - ax, by - ay];
+        const d2 = dx * dx + dy * dy;
+        const t = d2 > 0 ? Math.min(1, Math.max(0, ((px - ax) * dx + (py - ay) * dy) / d2)) : 0;
+        return Math.hypot(px - ax - dx * t, py - ay - dy * t) <= 30;
+      });
+    };
+    const ids = new Set(route.parts.flatMap((p) => graph.edgeCameraIds?.get(p.edge) ?? []));
+    const lamps: LatLng[] = [];
+    const cameras: LatLng[] = [];
+    const lats = line.map((p) => p.lat);
+    const lngs = line.map((p) => p.lng);
+    const pad = 0.0005;
+    for (let y = Math.floor((Math.min(...lats) - pad) / deg); y <= Math.floor((Math.max(...lats) + pad) / deg); y++) {
+      for (let x = Math.floor((Math.min(...lngs) - pad) / deg); x <= Math.floor((Math.max(...lngs) + pad) / deg); x++) {
+        if (!this.file.has(`${y}_${x}`)) continue;
+        const t = this.tile(`${y}_${x}`);
+        for (let i = 0; i < t.lampPoints.length; i += 2) {
+          const lat = t.lampPoints[i] / 1e5;
+          const lng = t.lampPoints[i + 1] / 1e5;
+          if (near(lat, lng)) lamps.push({ lat, lng });
+        }
+        for (const [id, [lat, lng]] of t.cameraPoints) {
+          if (ids.delete(id)) cameras.push({ lat: lat / 1e5, lng: lng / 1e5 });
+        }
+      }
+    }
+    return { lamps, cameras };
+  }
+
   private tile(key: string): LoadedTile {
     let t = this.tiles.get(key);
     if (t) this.tiles.delete(key);
