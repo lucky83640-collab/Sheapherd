@@ -1,5 +1,7 @@
 # Niveaux de vigilance (grille H3)
 
+Autres pays : [VIGILANCE-MONDE.md](VIGILANCE-MONDE.md).
+
 La carte affiche des **niveaux de vigilance** sur une grille hexagonale H3, partout en France, outre-mer compris.
 De près, chaque cellule fait environ 0,1 km² (résolution 9, ~170 m de côté). Quand on dézoome, le découpage change.
 

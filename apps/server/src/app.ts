@@ -64,7 +64,7 @@ export function createApp(store = new Store()) {
     const bbox = bboxInput.safeParse(req.query);
     if (!bbox.success) return res.status(400).json({ error: "south, west, north et east requis" });
     const night = req.query.night === "true";
-    const { kind, resolution, cells, truncated, hotSpots, sources } = store.vigilance.query(bbox.data, store.incidents, night);
+    const { kind, resolution, cells, truncated, hotSpots, legend, sources } = store.vigilance.query(bbox.data, store.incidents, night);
     res.json({
       city: "France",
       night,
@@ -75,6 +75,8 @@ export function createApp(store = new Store()) {
       resolution,
       /** Vues larges : villes qui ont des zones élevées, que la moyenne pourrait cacher. */
       hotSpots,
+      /** Titre de la légende hors de France (découpage en hexagones), sinon null. */
+      legend,
       truncated,
       cells,
     });

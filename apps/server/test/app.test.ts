@@ -135,6 +135,93 @@ describe("Vigilance", () => {
   });
 
   it.each([
+    ["Londres", 51.5136, -0.1365, "Westminster"],
+    ["Cardiff", 51.4816, -3.1791, "Cardiff"],
+    ["Belfast", 54.597, -5.93, "Irlande du Nord"],
+  ])("couvre le Royaume-Uni : %s", async (_name, lat, lng, area) => {
+    const res = await request(app).get("/vigilance").query(around(lat, lng));
+    const cells = res.body.cells as Cell[];
+    expect(cells.length).toBeGreaterThan(5);
+    expect(cells.some((c) => c.area === area && c.level !== null)).toBe(true);
+    // Les sources affichées sont celles du pays regardé.
+    const labels = res.body.sources.map((s: { label: string }) => s.label).join();
+    expect(labels).toMatch(/data\.police\.uk/);
+    expect(labels).not.toMatch(/SSMSI/);
+  });
+
+  it.each([
+    ["Amsterdam", 52.3731, 4.8926, "Amsterdam", /CBS/],
+    ["New York", 40.758, -73.9855, "Manhattan", /NYPD/],
+    ["Chicago", 41.8837, -87.6289, "Chicago", /Chicago Police/],
+    ["Toronto", 43.6561, -79.3802, null, /Open Government Licence – Ontario/],
+    ["Barcelone", 41.3825, 2.1769, "Barcelona", /Portal Estadístico de Criminalidad/],
+    ["Las Palmas", 28.1235, -15.4363, "Las Palmas de Gran Canaria", /Instituto Nacional de Estadística/],
+    ["Oslo", 59.9127, 10.7461, "Oslo", /Statistisk sentralbyrå/],
+    ["Helsinki", 60.1699, 24.9384, "Helsinki", /Tilastokeskus/],
+    ["Dublin", 53.3478, -6.2597, "Dublin", /Central Statistics Office/],
+  ])("couvre %s", async (_name, lat, lng, area, source) => {
+    const res = await request(app).get("/vigilance").query(around(lat, lng));
+    const cells = res.body.cells as Cell[];
+    expect(cells.some((c) => c.level !== null && (area === null || c.area === area))).toBe(true);
+    expect(res.body.sources.map((s: { label: string }) => s.label).join()).toMatch(source);
+  });
+
+  it("couvre la Colombie par municipalité, avec ses propres sources", async () => {
+    const res = await request(app).get("/vigilance").query(around(4.6, -74.075, 0.03));
+    const cells = res.body.cells as Cell[];
+    expect(cells.some((c) => c.area === "Bogotá, D. C." && c.level !== null)).toBe(true);
+    const labels = res.body.sources.map((s: { label: string }) => s.label).join();
+    expect(labels).toMatch(/Colombie : niveaux comparés à la moyenne de ce pays/);
+    expect(labels).not.toMatch(/SSMSI|police\.uk/);
+  });
+
+  it.each([
+    ["Édimbourg", 55.9533, -3.1883],
+    ["Manchester", 53.4794, -2.2453],
+  ])("laisse %s sans niveau : la police n'y publie pas ses chiffres", async (_name, lat, lng) => {
+    const cells = await cellsAt(lat, lng);
+    expect(cells.length).toBeGreaterThan(5);
+    expect(cells.every((c) => c.level === null && c.label === "Pas de données")).toBe(true);
+  });
+
+  it("au Royaume-Uni, la nuit n'est jamais plus basse que le jour", async () => {
+    const day = new Map((await cellsAt(51.51, -0.13, false, 0.05)).map((c) => [c.h3, c.value]));
+    for (const c of await cellsAt(51.51, -0.13, true, 0.05)) {
+      if (c.value !== null) expect(c.value).toBeGreaterThanOrEqual(day.get(c.h3)!);
+    }
+  });
+
+  it.each([
+    [0.03, "cellule"],
+    [0.15, "secteur"],
+    [0.7, "commune"],
+    [2.5, "intercommunalite"],
+    [6, "departement"],
+  ])("adapte aussi le découpage en Angleterre (%s° : %s)", async (size, kind) => {
+    const body = (await request(app).get("/vigilance").query(around(53.2, -2.2, size))).body;
+    expect(body.kind).toBe(kind);
+    expect(body.truncated).toBe(false);
+    expect(body.cells.length).toBeGreaterThan(30);
+    expect(body.cells.length).toBeLessThan(900);
+    if (kind !== "cellule" && kind !== "secteur") expect(body.legend).toMatch(/zone de/);
+  });
+
+  it("signale Londres une seule fois, pas chacun de ses districts", async () => {
+    const res = await request(app).get("/vigilance").query({ ...around(53.2, -2.2, 6), night: true });
+    const names = res.body.hotSpots.map((h: { name: string }) => h.name);
+    expect(names).toEqual(expect.arrayContaining(["Londres", "Birmingham"]));
+    expect(names).not.toContain("Westminster");
+  });
+
+  it("montre la France et l'Angleterre ensemble de part et d'autre de la Manche", async () => {
+    const res = await request(app).get("/vigilance").query(around(51.05, 1.5, 0.9));
+    const labels = res.body.sources.map((s: { label: string }) => s.label).join();
+    expect(labels).toMatch(/SSMSI/);
+    expect(labels).toMatch(/data\.police\.uk/);
+    expect(res.body.cells.map((c: Cell) => c.area)).toEqual(expect.arrayContaining(["Calais", "Dover"]));
+  });
+
+  it.each([
     [0.03, "cellule"],
     [0.15, "secteur"],
     [0.7, "commune"],

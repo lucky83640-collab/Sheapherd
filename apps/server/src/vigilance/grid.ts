@@ -14,7 +14,8 @@ import {
   type Place,
   type VigilanceLevel,
 } from "@sheapherd/core";
-import { AreaLayer, type AreaKind, type HotSpot } from "./areas.js";
+import { AreaLayer, MAX_HOT_SPOTS, type AreaKind, type HotSpot } from "./areas.js";
+import { loadCountries } from "./countries.js";
 
 /** Résolution H3 la plus fine : 9 ≈ cellules de 0,1 km² (~170 m de côté). */
 export const H3_RESOLUTION = 9;
@@ -219,7 +220,7 @@ class Marseille {
 }
 
 /**
- * Grille de vigilance de toute la France. Les départements sont lus à la demande : un petit serveur
+ * Grille de vigilance : toute la France, et les autres pays par countries.ts. Les départements sont lus à la demande : un petit serveur
  * ne garde en mémoire que ceux que l'on regarde. Le score est recalculé à chaque requête
  * (jour/nuit, nouveaux signalements).
  */
@@ -230,6 +231,7 @@ export class VigilanceGrid {
   private loaded = new Map<string, Department>();
   private lamps = loadLamps("marseille-eclairage.json");
   private areas: AreaLayer | null = null;
+  private countries = loadCountries();
 
   get departments() {
     return this.index.map((d) => d.code);
@@ -275,6 +277,9 @@ export class VigilanceGrid {
     const cells: VigilanceCell[] = [];
     let hotSpots: HotSpot[] = [];
     let marseille = false;
+    let legend: string | null = null;
+    let french = 0;
+    const abroad: Source[] = [];
     if (kind === "cellule" || kind === "secteur") {
       const resolution = kind === "cellule" ? H3_RESOLUTION : SECTOR_RESOLUTION;
       const ring = [
@@ -284,7 +289,8 @@ export class VigilanceGrid {
         [bbox.south, bbox.east],
       ];
       const byCell = groupIncidents(incidents);
-      for (const h3 of polygonToCells(ring, resolution)) {
+      const ids = polygonToCells(ring, resolution);
+      for (const h3 of ids) {
         if (kind === "cellule") {
           const v = this.evaluate(h3, byCell, night);
           if (!v) continue;
@@ -302,12 +308,36 @@ export class VigilanceGrid {
           if (s) cells.push(s);
         }
       }
+      // Ce que la France ne couvre pas est demandé aux autres pays.
+      french = cells.length;
+      if (french < ids.length) {
+        const done = new Set(cells.map((c) => c.h3));
+        const rest = ids.filter((h3) => !done.has(h3));
+        for (const country of this.countries) {
+          const found = kind === "cellule" ? country.fine(rest, byCell, night) : country.sectors(rest, byCell, night);
+          if (found.length > 0) abroad.push(...country.sources);
+          cells.push(...found);
+        }
+      }
     } else {
       this.areas ??= new AreaLayer();
       cells.push(...this.areas.query(kind, bbox, night));
-      hotSpots = this.areas.hot(bbox, night);
+      french = cells.length;
+      const spots = this.areas.hot(bbox, night);
+      for (const country of this.countries) {
+        const found = country.wide(kind, bbox, areaKm2(bbox), night);
+        if (found.cells.length === 0) continue;
+        cells.push(...found.cells);
+        spots.push(...found.hotSpots);
+        abroad.push(...country.sources);
+        if (french === 0) legend = found.legend;
+      }
+      hotSpots = spots
+        .sort((a, b) => b.weight - a.weight)
+        .slice(0, MAX_HOT_SPOTS)
+        .map(({ weight: _weight, ...spot }) => spot);
     }
-    const sources = marseille && this.lamps
+    const national = marseille && this.lamps
       ? [
           ...NATIONAL_SOURCES.slice(0, -1),
           { label: "Ville de Marseille, éclairage public 2023", url: this.lamps.url, demo: false },
@@ -315,6 +345,8 @@ export class VigilanceGrid {
           NATIONAL_SOURCES.at(-1)!,
         ]
       : NATIONAL_SOURCES;
+    const sources =
+      abroad.length === 0 ? national : french > 0 ? [...national, ...abroad] : [...abroad, NATIONAL_SOURCES.at(-1)!];
     return {
       kind,
       // Les versions installées de l'app reconnaissent le détail à la résolution 9.
@@ -322,6 +354,7 @@ export class VigilanceGrid {
       cells: cells.slice(0, limit),
       truncated: cells.length > limit,
       hotSpots,
+      legend,
       sources,
     };
   }
@@ -439,11 +472,16 @@ export interface VigilanceView {
   cells: VigilanceCell[];
   truncated: boolean;
   hotSpots: HotSpot[];
+  /** Titre de la légende quand le découpage n'est pas celui de la France, sinon null. */
+  legend: string | null;
   sources: Source[];
 }
 
+const areaKm2 = (b: BBox) =>
+  (b.north - b.south) * 111.2 * (b.east - b.west) * 111.2 * Math.cos((((b.north + b.south) / 2) * Math.PI) / 180);
+
 export function viewKindFor(b: BBox): ViewKind {
-  const km2 = (b.north - b.south) * 111.2 * (b.east - b.west) * 111.2 * Math.cos((((b.north + b.south) / 2) * Math.PI) / 180);
+  const km2 = areaKm2(b);
   return VIEW_LIMITS.find(([max]) => km2 <= max)![1];
 }
 
