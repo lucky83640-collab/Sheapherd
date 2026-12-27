@@ -32,12 +32,26 @@ part : ni autoroute, ni voie express sans trottoir, ni `foot=no`, ni accès priv
 
 **Deuxième calcul** : 500 trajets dans les 25 plus grandes villes, refaits avec un autre programme (Dijkstra de SciPy sur les données
 brutes). 97,8 % des longueurs à moins de 5 % d'écart, 98,8 % à moins de 10 %. Les 122 paires au détour suspect ont aussi été
-refaites : 94 % sont confirmées (rivière, voie ferrée, autoroute, ravine).
+refaites : 94 % donnent la même longueur, donc OpenStreetMap ne contient pas de chemin plus court.
+
+**Carte de l'IGN** (BD TOPO, trajet piéton le plus court de la Géoplateforme, 27 décembre 2026), une source différente :
+
+| | 500 trajets, 25 plus grandes villes | 122 détours suspects |
+|---|---|---|
+| À moins de 5 % d'écart | 79 % | 31 % |
+| À moins de 10 % | 90 % | 39 % |
+| À moins de 20 % | 96 % | 48 % |
+| L'IGN trouve nettement plus court (nous : plus de 20 % de plus) | 8 | 49 |
+| Nous trouvons nettement plus court (plus de 20 % de moins) | 10 | 15 |
+
+Pour 40 % des détours suspects, l'IGN connaît donc un passage plus court. On ne sait pas s'il manque dans OpenStreetMap,
+s'il est privé, ou si nos règles l'écartent : ces 49 cas restent à examiner un par un. À l'inverse, nos trajets nettement plus
+courts peuvent passer par un chemin que l'IGN ne connaît pas.
 
 ## Ce que la vérification ne garantit pas
 
-- Les deux calculs partent des mêmes données : une erreur dans OpenStreetMap (portail oublié, passage fermé depuis) reste possible.
-  Une comparaison avec une source cartographique différente (IGN) reste à faire.
+- Une erreur dans OpenStreetMap (portail oublié, passage fermé depuis) reste possible. L'IGN confirme les longueurs, pas que
+  chaque passage est ouvert ; personne n'a marché ces trajets.
 - L'exposition est une estimation (vigilance, éclairage, type de rue), pas une mesure du danger réel.
 - Dans 2 % des cas, le trajet recommandé, moins exposé au total, contient un court passage plus exposé que le pire passage du
   plus rapide. L'app le montre en pointillés orange.
