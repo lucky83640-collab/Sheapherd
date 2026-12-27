@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { z } from "zod";
 import { RADIUS_CHOICES } from "@sheapherd/core";
+import { isExpoToken } from "./push.js";
 import { GuardianService, HttpError } from "./service.js";
 import { CHARTER, CHARTER_VERSION, LESSONS, passesTraining, publicQuestions } from "./training.js";
 
@@ -58,6 +59,23 @@ export function guardiansRouter(service: GuardianService, moderationToken?: stri
   const person = (req: Request) => service.authenticate(bearer(req), "personne");
   const personAlert = (req: Request) => service.alertOfPerson(person(req), req.params.id);
 
+  // Rien n'est confirmé avant d'être enregistré : si l'écriture échoue, l'app reçoit une erreur et réessaie.
+  r.use((_req, res, next) => {
+    const end = res.end;
+    res.end = ((...args: unknown[]) => {
+      res.end = end;
+      try {
+        service.flush();
+      } catch (error) {
+        console.error("Enregistrement de l'entraide impossible :", error);
+        res.removeHeader("Content-Length");
+        return res.status(500).json({ error: "Enregistrement impossible, réessaie" });
+      }
+      return (end as (...a: unknown[]) => Response).apply(res, args);
+    }) as typeof res.end;
+    next();
+  });
+
   /** Dit à l'app principale si l'alerte est proposée, et sous quelle forme. */
   r.get("/statut", (_req, res) => res.json({ alerts: service.acceptsAlerts ? "test" : "ferme" }));
 
@@ -65,6 +83,16 @@ export function guardiansRouter(service: GuardianService, moderationToken?: stri
   r.post("/personnes", (req, res) => {
     res.status(201).json(service.registerPerson(parse(z.object({ firstName }), req.body).firstName));
   });
+  r.delete("/compte", (req, res) => {
+    service.removePerson(person(req));
+    res.status(204).end();
+  });
+  r.get("/abonnement", (req, res) => res.json(service.subscriptionView(person(req))));
+  r.post("/abonnement", (req, res) => {
+    const id = person(req);
+    res.status(201).json(service.subscribe(id, parse(z.object({ provider: z.enum(["test", "apple", "google"]) }), req.body).provider));
+  });
+  r.delete("/abonnement", (req, res) => res.json(service.unsubscribe(person(req))));
   r.get("/alertes/droit", (req, res) => res.json(service.permission(person(req))));
   r.post("/alertes", (req, res) => {
     const id = person(req);
@@ -133,6 +161,11 @@ export function guardiansRouter(service: GuardianService, moderationToken?: stri
   r.put("/moi/disponibilite", (req, res) => {
     const g = me(req);
     service.setAvailability(g, parse(availability, req.body));
+    res.json(service.guardianView(g));
+  });
+  r.put("/moi/notifications", (req, res) => {
+    const g = me(req);
+    service.setPushToken(g, parse(z.object({ token: z.string().refine(isExpoToken, "jeton invalide").nullable() }), req.body).token);
     res.json(service.guardianView(g));
   });
   r.post("/moi/signal", (req, res) => {

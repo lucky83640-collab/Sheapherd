@@ -1,8 +1,13 @@
 import request from "supertest";
-import { beforeEach, describe, expect, it } from "vitest";
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { distanceMeters } from "@sheapherd/core";
 import { createApp } from "../src/app.js";
-import { GuardianService } from "../src/guardians/service.js";
+import { ExpoPushSender, type Push, type PushResult } from "../src/guardians/push.js";
+import { GuardianService, type ServiceOptions } from "../src/guardians/service.js";
+import { SqliteStorage } from "../src/guardians/storage.js";
 import { Store } from "../src/store.js";
 
 const VICTIM = { lat: 43.2945, lng: 5.3845 };
@@ -22,8 +27,10 @@ const as = (token: string) => {
 };
 const mod = () => as("secret-mod");
 
-async function newPerson() {
-  return as((await request(app).post("/entraide/personnes").send({ firstName: "Inès" })).body.token);
+async function newPerson(subscribed = true) {
+  const p = as((await request(app).post("/entraide/personnes").send({ firstName: "Inès" })).body.token);
+  if (subscribed) await p.post("/abonnement", { provider: "test" });
+  return p;
 }
 
 async function newGuardian(firstName = "Karim") {
@@ -49,10 +56,14 @@ async function retained() {
   return { p, g, id: alert.id as string };
 }
 
+function start(options: Partial<ServiceOptions> = {}) {
+  service = new GuardianService({ demo: false, testAlerts: true, activeSubscribers: () => 1_000, now: () => new Date(time), ...options });
+  app = createApp(store, { guardians: service, moderationToken: "secret-mod" });
+}
+
 beforeEach(() => {
   time = Date.parse("2026-12-10T12:00:00Z");
-  service = new GuardianService({ demo: false, testAlerts: true, activeSubscribers: () => 1_000, now: () => new Date(time) });
-  app = createApp(store, { guardians: service, moderationToken: "secret-mod" });
+  start();
 });
 
 describe("inscription du Gardien", () => {
@@ -112,6 +123,9 @@ describe("alerte", () => {
     const p = await newPerson();
     const g = await newGuardian();
     await p.post("/alertes", { position: VICTIM });
+    expect((await g.at(1200)).alert).toBeNull();
+    wait(60_000); // l'alerte s'étend, mais ce Gardien a choisi de ne pas aller plus loin
+    await g.put("/moi/disponibilite", { radiusMeters: 800 });
     expect((await g.at(1200)).alert).toBeNull();
     expect((await g.at(300)).alert).not.toBeNull();
     await g.put("/moi/disponibilite", { hours: { start: 18, end: 23 } }); // il est 13 h à Paris
@@ -232,5 +246,249 @@ describe("démonstration", () => {
     expect((await g.get("/moi/aides")).body[0].claim).toMatchObject({ status: "en_attente_enquete", complaintFiled: true, victimConfirmed: true });
     expect((await g.del("/moi")).status).toBe(204);
     expect((await g.get("/moi")).status).toBe(401);
+  });
+});
+
+describe("abonnement", () => {
+  it("ouvre l'alerte, et reste valable jusqu'à la fin du mois commencé après un arrêt", async () => {
+    const p = await newPerson(false);
+    expect((await p.get("/abonnement")).body).toEqual({ active: false, provider: null, endsAt: null, alert: { allowed: false, reason: "abonnement_requis" } });
+    const refused = await p.post("/alertes", { position: VICTIM });
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({ reason: "abonnement_requis", error: expect.stringContaining("Le 17 et le 112 restent disponibles") });
+
+    expect((await p.post("/abonnement", { provider: "test" })).body).toEqual({ active: true, provider: "test", endsAt: null, alert: { allowed: true } });
+    expect((await p.del("/abonnement")).body).toMatchObject({ active: true, endsAt: "2027-01-10T12:00:00.000Z" });
+    expect((await p.post("/alertes", { position: VICTIM })).status).toBe(201);
+    time = Date.parse("2027-01-10T12:00:00Z");
+    expect((await p.get("/abonnement")).body).toMatchObject({ active: false, alert: { reason: "abonnement_requis" } });
+  });
+
+  it("refuse tout achat non vérifié, et l'abonnement d'essai hors essais", async () => {
+    const p = await newPerson(false);
+    expect((await p.post("/abonnement", { provider: "apple" })).status).toBe(501);
+    start({ testAlerts: false });
+    expect((await (await newPerson(false)).post("/abonnement", { provider: "test" })).status).toBe(403);
+  });
+
+  it("efface le compte, sauf pendant une alerte", async () => {
+    const { p, g, id } = await retained();
+    expect((await p.del("/compte")).status).toBe(409);
+    await g.at(10);
+    await g.post(`/moi/alertes/${id}/terminer`);
+    expect((await p.del("/compte")).status).toBe(204);
+    expect((await p.get("/abonnement")).status).toBe(401);
+    expect(JSON.stringify([...service.persons.values()])).not.toContain("Inès");
+    expect((await g.get("/moi/aides")).body[0]).toMatchObject({ alertId: id, firstName: null });
+  });
+});
+
+const TOKEN = (n: number) => `ExponentPushToken[appareil-numero-${n}]`;
+
+describe("notifications", () => {
+  let sent: Push[];
+  let answer: PushResult;
+  const titles = () => sent.splice(0).map((p) => `${p.token.slice(-2, -1)} ${p.title}`);
+  const pass = async (ms = 0) => {
+    wait(ms);
+    service.tick();
+    await service.sendPushes();
+    return titles();
+  };
+  const withPush = async (n: number, meters: number) => {
+    const g = await newGuardian(`G${n}`);
+    expect((await g.put("/moi/notifications", { token: TOKEN(n) })).body).toMatchObject({ notifications: true });
+    await g.at(meters);
+    return g;
+  };
+
+  beforeEach(() => {
+    sent = [];
+    answer = "envoye";
+    start({ push: { send: async (pushes) => (sent.push(...pushes), pushes.map(() => answer)) } });
+  });
+
+  it("prévient les plus proches, puis de plus loin si personne ne répond, une seule fois chacun", async () => {
+    const p = await newPerson();
+    await withPush(1, 300);
+    await withPush(2, 1200);
+    const far = await withPush(3, 2500);
+    await far.put("/moi/disponibilite", { radiusMeters: 3000 });
+    await withPush(4, 2500); // rayon par défaut : 1,5 km
+    await p.post("/alertes", { position: VICTIM });
+    await service.sendPushes();
+    expect(sent[0]).toMatchObject({ token: TOKEN(1), title: "TEST · Quelqu'un a besoin d'aide", urgent: true });
+    expect(JSON.stringify(sent)).not.toMatch(/Inès|43\.|5\.3/);
+    sent = [];
+    expect(await pass(44_000)).toEqual([]);
+    expect(await pass(1_000)).toEqual(["2 TEST · Quelqu'un a besoin d'aide"]);
+    expect(await pass(75_000)).toEqual(["3 TEST · Quelqu'un a besoin d'aide"]);
+    expect(await pass(60_000)).toEqual([]);
+  });
+
+  it("dit qui est retenu, qui ne l'est pas, et quand c'est terminé", async () => {
+    const p = await newPerson();
+    const [a, b] = [await withPush(1, 300), await withPush(2, 500)];
+    const { id } = (await p.post("/alertes", { position: VICTIM })).body;
+    await pass();
+    await b.post(`/moi/alertes/${id}/accepter`);
+    await a.post(`/moi/alertes/${id}/accepter`);
+    expect(await pass(10_000)).toEqual(["1 TEST · Tu es retenu", "2 TEST · Un autre Gardien y va"]);
+    await p.post(`/alertes/${id}/messages`, { text: "Je suis devant la pharmacie" });
+    await service.sendPushes();
+    expect(JSON.stringify(sent)).not.toContain("pharmacie");
+    expect(titles()).toEqual(["1 TEST · Nouveau message"]);
+    await p.post(`/alertes/${id}/arreter`);
+    expect(await pass()).toEqual(["1 TEST · L'alerte est terminée"]);
+  });
+
+  it("relance les autres quand le Gardien retenu renonce", async () => {
+    const p = await newPerson();
+    const [a] = [await withPush(1, 300), await withPush(2, 500)];
+    const { id } = (await p.post("/alertes", { position: VICTIM })).body;
+    await pass();
+    await a.post(`/moi/alertes/${id}/accepter`);
+    await pass(10_000);
+    await a.post(`/moi/alertes/${id}/abandonner`);
+    expect(await pass()).toEqual(["2 TEST · Quelqu'un a besoin d'aide"]);
+  });
+
+  it("ne prévient ni un Gardien indisponible, ni une position trop vieille, ni une alerte déjà arrêtée", async () => {
+    const [off] = [await withPush(1, 300), await withPush(2, 300)];
+    await off.put("/moi/disponibilite", { available: false });
+    wait(13 * 3_600_000);
+    const fresh = await withPush(3, 300);
+    const p = await newPerson();
+    const { id } = (await p.post("/alertes", { position: VICTIM })).body;
+    await p.post(`/alertes/${id}/arreter`);
+    expect(await pass()).toEqual([]);
+    await p.post("/alertes", { position: VICTIM });
+    expect(await pass()).toEqual(["3 TEST · Quelqu'un a besoin d'aide"]);
+    expect(JSON.stringify((await fresh.get("/moi")).body)).not.toContain("ExponentPushToken");
+  });
+
+  it("réessaie après une panne, et oublie un téléphone qui n'existe plus", async () => {
+    const g = await withPush(1, 300);
+    const p = await newPerson();
+    answer = "a_reessayer";
+    await p.post("/alertes", { position: VICTIM });
+    expect(await pass()).toHaveLength(1);
+    expect(await pass(1_000)).toHaveLength(0);
+    answer = "jeton_invalide";
+    expect(await pass(1_000)).toHaveLength(1);
+    expect((await g.get("/moi")).body.notifications).toBe(false);
+  });
+
+  it("n'attache un téléphone qu'au dernier compte connecté, et refuse un jeton mal formé", async () => {
+    const first = await withPush(1, 300);
+    const second = await newGuardian();
+    await second.put("/moi/notifications", { token: TOKEN(1) });
+    expect((await first.get("/moi")).body.notifications).toBe(false);
+    expect((await second.put("/moi/notifications", { token: "https://exemple.fr" })).status).toBe(400);
+    expect((await second.put("/moi/notifications", { token: null })).body.notifications).toBe(false);
+  });
+});
+
+describe("envoi par Expo", () => {
+  const push = (n: number): Push => ({ token: TOKEN(n), title: "t", body: "b", urgent: true, alertId: "a1" });
+  const reply = (data: unknown, status = 200) => new Response(JSON.stringify({ data }), { status });
+
+  it("envoie par lots de 100 et lit le résultat de chaque téléphone", async () => {
+    const calls: { headers: Record<string, string>; body: Record<string, unknown>[] }[] = [];
+    const sender = new ExpoPushSender("cle", (async (_url, init) => {
+      const body = JSON.parse(init!.body as string);
+      calls.push({ headers: init!.headers as Record<string, string>, body });
+      return reply(body.map((_: unknown, i: number) => (i === 1 ? { status: "error", details: { error: "DeviceNotRegistered" } } : { status: "ok", id: `r${i}` })));
+    }) as typeof fetch);
+    const results = await sender.send(Array.from({ length: 120 }, (_, i) => push(i)));
+    expect(calls.map((c) => c.body.length)).toEqual([100, 20]);
+    expect(calls[0].headers.Authorization).toBe("Bearer cle");
+    expect(calls[0].body[0]).toMatchObject({ to: TOKEN(0), priority: "high", interruptionLevel: "time-sensitive", channelId: "alertes", data: { alertId: "a1" } });
+    expect(results.slice(0, 3)).toEqual(["envoye", "jeton_invalide", "envoye"]);
+  });
+
+  it("distingue une panne passagère d'un refus", async () => {
+    const result = async (request: () => Promise<Response>) => (await new ExpoPushSender(undefined, request as typeof fetch).send([push(1)]))[0];
+    expect(await result(async () => reply(null, 503))).toBe("a_reessayer");
+    expect(await result(async () => Promise.reject(new Error("réseau")))).toBe("a_reessayer");
+    expect(await result(async () => reply(null, 400))).toBe("refuse");
+  });
+
+  it("relit les accusés 15 minutes plus tard pour trouver les téléphones disparus", async () => {
+    let clock = 0;
+    const sender = new ExpoPushSender(
+      undefined,
+      (async (url: string) =>
+        url.endsWith("/send")
+          ? reply([{ status: "ok", id: "r1" }, { status: "ok", id: "r2" }])
+          : reply({ r1: { status: "ok" }, r2: { status: "error", details: { error: "DeviceNotRegistered" } } })) as typeof fetch,
+      () => clock,
+    );
+    await sender.send([push(1), push(2)]);
+    expect(await sender.deadTokens()).toEqual([]);
+    clock = 15 * 60_000;
+    expect(await sender.deadTokens()).toEqual([TOKEN(2)]);
+    expect(await sender.deadTokens()).toEqual([]);
+  });
+});
+
+describe("enregistrement durable", () => {
+  const KEY = "ab".repeat(32);
+  let dir: string;
+  let file: string;
+  let storage: SqliteStorage;
+  const restart = (key = KEY) => {
+    storage.close();
+    storage = new SqliteStorage(file, key);
+    start({ storage });
+  };
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "entraide-"));
+    file = join(dir, "entraide.db");
+    storage = new SqliteStorage(file, KEY);
+    start({ storage });
+  });
+  afterEach(() => {
+    storage.close();
+    rmSync(dir, { recursive: true });
+  });
+
+  it("reprend une aide en cours après un redémarrage, avec les mêmes comptes", async () => {
+    const { p, g, id } = await retained();
+    const before = (await p.get(`/alertes/${id}`)).body;
+    restart();
+    expect((await p.get(`/alertes/${id}`)).body).toEqual(before);
+    expect((await p.get("/abonnement")).body.active).toBe(true);
+    expect((await g.at(10)).alert).toMatchObject({ phase: "sur_place", firstName: "Inès" });
+    await g.post(`/moi/alertes/${id}/terminer`);
+    restart();
+    expect((await p.get("/alertes/droit")).body.reason).toBe("plainte_requise");
+    expect(service.alerts[0]).toMatchObject({ position: null, fuzzy: null });
+    await g.del("/moi");
+    restart();
+    expect((await g.get("/moi")).status).toBe(401);
+  });
+
+  it("chiffre le fichier et le réserve au serveur", async () => {
+    await retained();
+    const raw = readFileSync(file).toString("latin1");
+    for (const secret of ["In\u00c3\u00a8s", "Karim", "43.29", "firstName"]) expect(raw).not.toContain(secret);
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+  });
+
+  it("refuse de démarrer avec une mauvaise clé, sans rien effacer", async () => {
+    const p = await newPerson();
+    expect(() => new SqliteStorage(file, "")).toThrow("SHEAPHERD_DATA_KEY");
+    expect(() => restart("cd".repeat(32))).toThrow("illisibles");
+    restart();
+    expect((await p.get("/abonnement")).status).toBe(200);
+  });
+
+  it("ne confirme rien quand l'enregistrement échoue", async () => {
+    storage.save = () => {
+      throw new Error("disque plein");
+    };
+    expect((await request(app).post("/entraide/personnes").send({ firstName: "Inès" })).status).toBe(500);
   });
 });

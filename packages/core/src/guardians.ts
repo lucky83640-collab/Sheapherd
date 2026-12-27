@@ -18,7 +18,22 @@ export const GUARDIAN_SILENCE_MS = 5 * 60_000;
 /** Distance sous laquelle le Gardien est considéré sur place. */
 export const ON_SITE_METERS = 60;
 
-export const RADIUS_CHOICES = [400, 800, 1500] as const;
+export const RADIUS_CHOICES = [400, 800, 1500, 3000] as const;
+
+/** Une position plus ancienne ne permet plus de dire qu'un Gardien est proche : il n'est pas prévenu. */
+export const POSITION_MAX_AGE_MS = 12 * 60 * 60_000;
+
+/** Sans réponse, l'alerte s'étend par étapes à des Gardiens plus éloignés. */
+export const REACH_STEPS = [
+  { afterMs: 0, meters: 800 },
+  { afterMs: 45_000, meters: 1500 },
+  { afterMs: 120_000, meters: 3000 },
+] as const;
+
+/** Distance jusqu'à laquelle une alerte est proposée, selon le temps écoulé depuis son lancement. */
+export function reachMeters(elapsedMs: number): number {
+  return REACH_STEPS.reduce<number>((reach, step) => (elapsedMs >= step.afterMs ? step.meters : reach), REACH_STEPS[0].meters);
+}
 
 /** Mots communs : courts, faciles à dire et à comprendre dans le bruit. */
 export const CODE_WORDS = [
@@ -51,13 +66,15 @@ export interface PastAlert {
   complaintFiled: boolean;
 }
 
-export type AlertPermission = { allowed: true } | { allowed: false; reason: "plainte_requise" | "limite_mensuelle" };
+export type AlertPermission = { allowed: true } | { allowed: false; reason: "abonnement_requis" | "plainte_requise" | "limite_mensuelle" };
 
 /**
+ * L'alerte aux Gardiens fait partie de l'abonnement :
  * 1 alerte par mois civil, non cumulable, et une plainte est obligatoire après une alerte
  * avant d'en utiliser une autre (décisions d'Antoine, 26 déc. 2026).
  */
-export function alertPermission(past: PastAlert[], now: Date): AlertPermission {
+export function alertPermission(past: PastAlert[], now: Date, subscribed: boolean): AlertPermission {
+  if (!subscribed) return { allowed: false, reason: "abonnement_requis" };
   const counted = past.filter((a) => a.counted);
   if (counted.some((a) => !a.complaintFiled)) return { allowed: false, reason: "plainte_requise" };
   const month = parisMonth(now);
