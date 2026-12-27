@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Sheapherd Gardien",
+    "name": "Shepherd Gardien",
     "slug": "sheapherd-gardien",
     "version": "0.1.0",
     "orientation": "portrait",
@@ -9,7 +9,7 @@
     "ios": {
       "bundleIdentifier": "app.sheapherd.gardien",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Sheapherd Gardien utilise ta position, seulement quand tu es disponible, pour te proposer les alertes proches et te guider."
+        "NSLocationWhenInUseUsageDescription": "Shepherd Gardien utilise ta position, seulement quand tu es disponible, pour te proposer les alertes proches et te guider."
       }
     },
     "android": {
@@ -38,7 +38,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Sheapherd Gardien utilise ta position, seulement quand tu es disponible, pour te proposer les alertes proches et te guider.",
+          "locationWhenInUsePermission": "Shepherd Gardien utilise ta position, seulement quand tu es disponible, pour te proposer les alertes proches et te guider.",
           "isIosBackgroundLocationEnabled": false,
           "isAndroidBackgroundLocationEnabled": false
         }

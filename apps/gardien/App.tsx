@@ -89,7 +89,7 @@ function Splash() {
     <Animated.View style={[StyleSheet.absoluteFill, styles.splash, { opacity }]} pointerEvents="none">
       <Image source={require("./assets/logo-tile.png")} style={styles.splashIcon} />
       <View style={styles.splashText}>
-        <Text style={styles.splashName}>SHEAPHERD</Text>
+        <Text style={styles.splashName}>SHEPHERD</Text>
         <Text style={styles.splashSub}>GARDIEN</Text>
       </View>
     </Animated.View>

@@ -39,7 +39,7 @@ et « Simuler mon arrivée ». Ne jamais activer ce mode sur un serveur public :
 
 Code : `packages/core/src/guardians.ts` (règles), `apps/server/src/guardians/` (API `/entraide`).
 
-## Alerte depuis Sheapherd (test)
+## Alerte depuis Shepherd (test)
 
 L'espace SOS de l'app principale (`apps/mobile/src/guardians`) peut lancer une alerte, marquée **TEST**, toujours sous
 les appels au 17, au 112 et au 114. Elle n'apparaît que si le serveur l'ouvre : `SHEAPHERD_DEMO=1`, ou
@@ -49,7 +49,7 @@ L'écran n'annonce un Gardien que si le serveur a répondu depuis moins de 20 s,
 a donné des nouvelles depuis moins de 60 s. Sinon il dit que personne n'a accepté, ou qu'on ne sait pas, et renvoie
 au 17. Règles et tests : `situation.ts`, `test/situation.test.ts`.
 
-Pour essayer : le serveur en démonstration, Sheapherd sur un téléphone, l'app des Gardiens sur un autre, à moins de 800 m.
+Pour essayer : le serveur en démonstration, Shepherd sur un téléphone, l'app des Gardiens sur un autre, à moins de 800 m.
 « Recommencer le test à zéro » lève la limite d'une alerte par mois, pour les essais seulement.
 
 ## Protection des personnes
