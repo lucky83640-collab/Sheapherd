@@ -7,7 +7,7 @@ const ago = (s: number) => new Date(now - s * 1000).toISOString();
 const alert = (change: Partial<HelpAlert> = {}): HelpAlert => ({
   id: "a", status: "ouverte", createdAt: ago(60), noAnswer: false, guardian: null, codeWord: null, messages: [], helped: null, complaintRequired: false, ...change,
 });
-const guardian = (seen: number, arrived = false) => ({ firstName: "Karim", position: null, silentForMs: seen * 1000, arrived });
+const guardian = (seen: number, arrived = false) => ({ firstName: "Karim", minutes: 3, silentForMs: seen * 1000, arrived });
 const taken = (seen: number, arrived = false) => alert({ status: "prise_en_charge", guardian: guardian(seen, arrived), codeWord: "OLIVE" });
 
 describe("ce que l'espace SOS peut affirmer", () => {

@@ -230,7 +230,6 @@ export function useHelpAlert(visible: boolean) {
     open,
     alert,
     situation: situationOf(alert, lastAnswerAt.current, now, lost),
-    position: position.current?.position ?? null,
     maxMeters,
     busy,
     error,

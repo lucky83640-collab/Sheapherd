@@ -198,15 +198,11 @@ describe("limite d'alertes", () => {
     const p = await newPerson();
     const { id } = (await p.post("/alertes", { position: VICTIM })).body;
     const noAnswer = async () => (await p.get(`/alertes/${id}`)).body.noAnswer;
-    wait(29_000);
+    wait(59_000);
     expect(await noAnswer()).toBe(false);
     wait(1_000);
-    expect(await noAnswer()).toBe(true); // aucun Gardien à moins de 300 m
-    const g = await newGuardian();
-    await g.at(100);
-    expect(await noAnswer()).toBe(false); // quelqu'un vient d'être prévenu
-    wait(60_000);
     expect(await noAnswer()).toBe(true);
+    const g = await newGuardian();
     await g.at(100);
     await g.post(`/moi/alertes/${id}/accepter`);
     expect(await noAnswer()).toBe(false);
@@ -546,5 +542,78 @@ describe("enregistrement durable", () => {
       throw new Error("disque plein");
     };
     expect((await request(app).post("/entraide/personnes").send({ firstName: "Inès" })).status).toBe(500);
+  });
+});
+
+describe("position des Gardiens", () => {
+  /** Toutes les clés et tous les nombres d'une réponse, à n'importe quelle profondeur. */
+  const flatten = (value: unknown, path = ""): [string, unknown][] =>
+    value !== null && typeof value === "object" ? Object.entries(value).flatMap(([k, v]) => [[`${path}.${k}`, null] as [string, unknown], ...flatten(v, `${path}.${k}`)]) : [[path, value]];
+  const expectNoPosition = (body: unknown) => {
+    for (const [path, value] of flatten(body)) {
+      expect(path).not.toMatch(/position|lat$|lng$|distance|meters|accuracy|zone|notified|offered|candidate|checks|count/i);
+      if (typeof value === "number") expect(Number.isInteger(value), `${path} trop précis`).toBe(true);
+    }
+  };
+
+  it("n'est jamais envoyée à la personne aidée, à aucune étape", async () => {
+    const p = await newPerson();
+    const g = await newGuardian();
+    await g.at(250);
+    const { id } = (await p.post("/alertes", { position: VICTIM, accuracy: 5 })).body;
+    const check = async () => {
+      const views = [await p.get(`/alertes/${id}`), await p.get("/alertes/derniere"), await p.put(`/alertes/${id}/position`, { position: VICTIM, accuracy: 5 })];
+      for (const v of views) expectNoPosition(v.body);
+      return views[0].body;
+    };
+    await check();
+    wait(30_000);
+    await g.at(250);
+    await g.post(`/moi/alertes/${id}/accepter`);
+    await check();
+    wait(10_000);
+    await g.at(250);
+    const view = await check();
+    expect(Object.keys(view.guardian).sort()).toEqual(["arrived", "firstName", "minutes", "silentForMs"]);
+    expect(view.guardian.minutes).toBe(5); // 250 m et 30 % de détour
+    // Se rapprocher ne change rien avant une minute.
+    await g.at(120);
+    expect((await check()).guardian.minutes).toBe(5);
+    wait(60_000);
+    await g.at(120);
+    expect((await check()).guardian.minutes).toBe(2);
+    await g.at(10);
+    expect((await check()).guardian).toMatchObject({ arrived: true, minutes: null });
+    await p.post(`/alertes/${id}/arreter`);
+    expectNoPosition((await p.get(`/alertes/${id}`)).body);
+  });
+
+  it("n'est jamais envoyée aux autres Gardiens, ni même renvoyée au Gardien lui-même", async () => {
+    const { g } = await retained();
+    const other = await newGuardian("Autre");
+    const there = JSON.stringify(north(150).lat);
+    const replies = [await other.at(100), (await other.get("/moi/etat")).body, (await other.get("/moi/aides")).body, (await other.get("/moi")).body, (await g.get("/moi")).body, (await g.get("/moi/etat")).body];
+    for (const body of replies) expect(JSON.stringify(body)).not.toContain(there);
+    expect(JSON.stringify(replies.slice(0, 4))).not.toContain("Karim");
+  });
+
+  it("ne se devine pas : la personne lit la même chose qu'il y ait un Gardien à portée ou non", async () => {
+    const watch = async (near: boolean) => {
+      start();
+      time = Date.parse("2026-12-10T12:00:00Z");
+      const p = await newPerson();
+      const g = await newGuardian();
+      await g.at(near ? 100 : 5_000);
+      const { id } = (await p.post("/alertes", { position: VICTIM, accuracy: 5 })).body;
+      const seen: unknown[] = [];
+      for (let i = 0; i < 12; i++) {
+        wait(10_000);
+        await g.at(near ? 100 : 5_000);
+        const { id: _id, ...view } = (await p.get(`/alertes/${id}`)).body;
+        seen.push(view);
+      }
+      return seen;
+    };
+    expect(await watch(true)).toEqual(await watch(false));
   });
 });

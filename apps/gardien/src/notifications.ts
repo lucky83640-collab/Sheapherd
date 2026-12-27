@@ -87,7 +87,7 @@ export function useClosedAppAlerts(api: GuardianApi, profile: Profile, helping: 
     } else if (status === "a_activer") {
       Alert.alert(
         "Être prévenu sans ouvrir l'app ?",
-        "Il faut autoriser les notifications, puis la position sur « Toujours ». Seuls les Gardiens à moins de 300 m sont prévenus : quand tu es disponible, l'app envoie donc ta position précise, même fermée. Seule la dernière est gardée, 30 minutes au plus. Cela use plus de batterie. En pause, l'app n'envoie rien.",
+        "Il faut autoriser les notifications, puis la position sur « Toujours ». Seuls les Gardiens à moins de 300 m sont prévenus : quand tu es disponible, l'app envoie donc ta position précise, même fermée. Seule la dernière est gardée, 30 minutes au plus. Personne ne la voit. Cela use plus de batterie. En pause, l'app n'envoie rien.",
         [
           { text: "Plus tard", style: "cancel" },
           { text: "Continuer", onPress: () => void ask() },

@@ -40,7 +40,7 @@ et « Simuler mon arrivée ». Ne jamais activer ce mode sur un serveur public :
 - L'alerte part des Gardiens à moins de 200 m, puis à moins de 300 m après 30 s, jamais plus loin. Chaque Gardien
   peut se limiter à 200 m. Ces distances se changent à un seul endroit : `REACH_STEPS`.
 - La distance se mesure entre les deux vraies positions, avec une marge égale à l'imprécision du GPS, 50 m au plus.
-- Si personne n'est à portée, ou si personne n'accepte dans la minute, la personne le lit et est renvoyée au 17 et au 112.
+- Si personne n'accepte dans la minute, qu'il y ait un Gardien à portée ou non, la personne le lit et est renvoyée au 17 et au 112.
 - Une alerte sans volontaire se ferme après 15 min.
 
 Code : `packages/core/src/guardians.ts` (règles), `apps/server/src/guardians/` (API `/entraide`).
@@ -103,6 +103,9 @@ Dans Shepherd, activer d'abord l'abonnement de test, dans l'espace SOS.
 
 ## Protection des personnes
 
+- **Personne ne voit la position d'un Gardien** (règle d'Antoine, 27 déc. 2026), ni les abonnés, ni les autres Gardiens, même
+  après son accord. La personne aidée reçoit son prénom, un temps d'arrivée en minutes entières rafraîchi une fois par minute,
+  et « près de toi » à moins de 60 m. Elle ne sait pas combien de Gardiens ont été prévenus.
 - Avant la sélection, le Gardien ne voit que la zone approximative, tirée une seule fois.
 - Le contrôle de distance utilise la vraie position. Pour qu'on ne puisse pas la retrouver en essayant beaucoup d'endroits,
   un Gardien écarté n'est contrôlé à nouveau que s'il a bougé de 40 m, 12 fois au plus par alerte

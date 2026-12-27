@@ -11,6 +11,7 @@ import {
   REACH_STEPS,
   SELECTION_WINDOW_MS,
   SUBSCRIPTION_PLANS,
+  WALK_SPEED_M_PER_MIN,
   alertPermission,
   distanceMeters,
   evaluateClaim,
@@ -101,6 +102,8 @@ export interface HelpAlert {
   codeWord: string | null;
   guardianSeenAt: string | null;
   arrivedAt: string | null;
+  /** Temps d'arrivée montré à la personne, en minutes entières. */
+  eta: { minutes: number; at: string } | null;
   leftAt: string | null;
   messages: { from: "gardien" | "personne"; text: string; at: string }[];
   testimony: { actions: string[]; text: string; at: string } | null;
@@ -123,8 +126,10 @@ const RECHECK_METERS = 40;
 const MAX_CHECKS = 12;
 /** Au-delà de cette distance de la zone approximative, rien n'est proposé, et une alerte déjà proposée disparaît. */
 const LEFT_METERS = 600;
-/** Après la dernière étape, délai au bout duquel on dit à la personne que personne ne répond. */
+/** Délai au bout duquel on dit à la personne que personne ne répond. Plus long que la dernière étape. */
 const NO_ANSWER_MS = 60_000;
+/** Le temps d'arrivée ne change qu'une fois par minute : plus souvent, il aiderait à situer le Gardien. */
+const ETA_REFRESH_MS = 60_000;
 const LAST_STEP = REACH_STEPS[REACH_STEPS.length - 1];
 
 export interface ServiceOptions {
@@ -313,6 +318,7 @@ export class GuardianService {
       codeWord: null,
       guardianSeenAt: null,
       arrivedAt: null,
+      eta: null,
       leftAt: null,
       messages: [],
       testimony: null,
@@ -332,6 +338,20 @@ export class GuardianService {
     return alert;
   }
 
+  /**
+   * Règle d'Antoine : personne ne voit la position d'un Gardien, même après son accord.
+   * Ni coordonnées, ni distance : seulement un prénom et des minutes entières.
+   */
+  private etaMinutes(alert: HelpAlert, g: Guardian): number | null {
+    if (alert.arrivedAt) return null;
+    const now = this.now();
+    if (g.position && alert.position && (!alert.eta || now.getTime() - Date.parse(alert.eta.at) >= ETA_REFRESH_MS)) {
+      const meters = distanceMeters(g.position, alert.position) * 1.3; // détour moyen par les rues
+      alert.eta = { minutes: Math.max(1, Math.ceil(meters / WALK_SPEED_M_PER_MIN)), at: now.toISOString() };
+    }
+    return alert.eta?.minutes ?? null;
+  }
+
   personView(alert: HelpAlert) {
     const guardian = isActive(alert) && alert.guardianId ? this.guardians.get(alert.guardianId) : undefined;
     return {
@@ -341,7 +361,7 @@ export class GuardianService {
       complaintFiled: alert.complaintFiled,
       noAnswer: this.noAnswer(alert),
       guardian: guardian
-        ? { firstName: guardian.firstName, position: guardian.position, silentForMs: this.now().getTime() - Date.parse(alert.guardianSeenAt!), arrived: alert.arrivedAt !== null }
+        ? { firstName: guardian.firstName, minutes: this.etaMinutes(alert, guardian), silentForMs: this.now().getTime() - Date.parse(alert.guardianSeenAt!), arrived: alert.arrivedAt !== null }
         : null,
       codeWord: guardian ? alert.codeWord : null,
       /** Un Gardien est venu et l'aide est terminée : la personne peut confirmer. */
@@ -352,13 +372,13 @@ export class GuardianService {
     };
   }
 
-  /** Personne n'est assez proche, ou personne n'a accepté : la personne doit le savoir sans attendre la fin de l'alerte. */
+  /**
+   * Personne n'a accepté : la personne doit le savoir sans attendre la fin de l'alerte.
+   * Le délai est le même qu'il y ait un Gardien à portée ou non : l'inverse dirait où sont les Gardiens.
+   */
   private noAnswer(a: HelpAlert) {
     if (a.status !== "ouverte" || a.candidates.length > 0) return false;
-    const now = this.now().getTime();
-    if (now - Date.parse(a.createdAt) < LAST_STEP.afterMs) return false;
-    const waiting = a.offeredTo.some((id) => !a.refusedBy.includes(id));
-    return !waiting || now - Math.max(Date.parse(a.createdAt) + LAST_STEP.afterMs, Date.parse(a.openedAt)) >= NO_ANSWER_MS;
+    return this.now().getTime() - Date.parse(a.openedAt) >= NO_ANSWER_MS;
   }
 
   movePerson(alert: HelpAlert, position: LatLng, accuracy: number | null = null) {
@@ -820,12 +840,12 @@ export class GuardianService {
       a.codeWord = CODE_WORDS[randomInt(CODE_WORDS.length)];
       a.guardianSeenAt = this.now().toISOString();
       this.notify(chosen.guardianId, a, "Tu es retenu", "Ouvre l'app pour voir où aller.", true, () => a.guardianId === chosen.guardianId && isActive(a));
-      for (const c of others) this.notify(c.guardianId, a, "Un autre Gardien y va", "Il est plus près. Merci d'avoir répondu.", false);
+      for (const c of others) this.notify(c.guardianId, a, "Un autre Gardien y va", "Merci d'avoir répondu.", false);
     }
   }
 
   private reopen(a: HelpAlert) {
-    Object.assign(a, { status: "ouverte", guardianId: null, codeWord: null, guardianSeenAt: null, arrivedAt: null, leftAt: null, candidates: [], notified: [], offeredTo: [], checks: {}, messages: [], deposits: [] });
+    Object.assign(a, { status: "ouverte", guardianId: null, codeWord: null, guardianSeenAt: null, arrivedAt: null, eta: null, leftAt: null, candidates: [], notified: [], offeredTo: [], checks: {}, messages: [], deposits: [] });
     a.openedAt = this.now().toISOString();
   }
 
@@ -834,6 +854,7 @@ export class GuardianService {
     a.status = status;
     a.position = null;
     a.accuracy = null;
+    a.eta = null;
     a.fuzzy = null;
     a.messages = [];
     a.candidates = [];

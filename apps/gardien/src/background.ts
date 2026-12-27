@@ -8,7 +8,7 @@ import { session } from "./session";
 /**
  * Position envoyée quand l'app n'est pas à l'écran.
  * - Veille : disponible, sans alerte. Position précise, car on ne prévient que jusqu'à 300 m, mais envoyée peu souvent.
- * - Aide : retenu et en route. Position envoyée souvent, car la personne aidée voit le Gardien arriver.
+ * - Aide : retenu et en route. Position envoyée souvent, pour calculer son temps d'arrivée et savoir quand il est sur place.
  * Rien ne tourne quand le Gardien n'est pas disponible.
  *
  * Ce fichier est chargé par index.ts, hors de tout composant : le téléphone peut réveiller l'app sans l'afficher.
@@ -71,7 +71,7 @@ const OPTIONS: Record<string, Location.LocationTaskOptions> = {
     showsBackgroundLocationIndicator: true,
     foregroundService: {
       notificationTitle: "Tu aides quelqu'un",
-      notificationBody: "Ta position est partagée jusqu'à la fin de l'aide.",
+      notificationBody: "Ta position sert à calculer ton arrivée. Personne ne la voit.",
     },
   },
 };

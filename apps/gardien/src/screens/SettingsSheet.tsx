@@ -117,7 +117,8 @@ export function SettingsSheet({
       </Text>
       <Text style={text.small}>
         Ta position précise est envoyée seulement quand tu es disponible ou en train d'aider, même app fermée si tu l'as autorisé. Le serveur garde
-        la dernière, 30 minutes au plus, et l'efface dès que tu te mets en pause. La personne aidée la voit seulement si tu es retenu. Pour
+        la dernière, 30 minutes au plus, et l'efface dès que tu te mets en pause. Personne ne la voit, ni les autres Gardiens, ni la personne aidée, qui
+        connaît seulement ton prénom et ton temps d'arrivée. Pour
         économiser la batterie, mets-toi en pause quand tu ne peux pas aider.
       </Text>
       <Button title="Ne plus être Gardien" kind="plainDanger" onPress={leave} />

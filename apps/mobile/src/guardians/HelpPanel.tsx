@@ -1,7 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { distanceMeters } from "../geo";
 import { colors, radius } from "../theme";
 import type { HelpAlertControl } from "./useHelpAlert";
 
@@ -83,7 +82,7 @@ export function HelpPanel({ help }: { help: HelpAlertControl }) {
       </>
     );
   } else if (situation === "en_route" || situation === "sur_place" || situation === "silencieux") {
-    const distance = guardian?.position && help.position ? distanceMeters(guardian.position, help.position) : null;
+    const minutes = guardian?.minutes;
     body = (
       <>
         {situation === "silencieux" ? (
@@ -94,7 +93,7 @@ export function HelpPanel({ help }: { help: HelpAlertControl }) {
           <State
             tone="good"
             title={`${name} a accepté`}
-            text={distance === null ? "Ce Gardien se dirige vers toi." : `Ce Gardien est à environ ${Math.max(10, Math.round(distance / 10) * 10)} m, à vol d'oiseau.`}
+            text={`${minutes ? `Arrivée dans environ ${minutes} min` : "Ce Gardien est en route"}. Ce n'est pas garanti : en danger, appelle le 17.`}
           />
         )}
         <View style={styles.word}>

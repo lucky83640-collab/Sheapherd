@@ -6,10 +6,13 @@ export interface HelpAlert {
   id: string;
   status: HelpStatus;
   createdAt: string;
-  /** Le périmètre est au maximum et personne n'a accepté. */
+  /** Personne n'a accepté depuis une minute. Ne dit pas s'il y avait un Gardien à portée. */
   noAnswer: boolean;
-  /** Présent seulement si un Gardien a accepté et a été retenu. */
-  guardian: { firstName: string; position: LatLng | null; silentForMs: number; arrived: boolean } | null;
+  /**
+   * Présent seulement si un Gardien a accepté et a été retenu.
+   * Jamais sa position ni sa distance : seulement un temps d'arrivée en minutes.
+   */
+  guardian: { firstName: string; minutes: number | null; silentForMs: number; arrived: boolean } | null;
   codeWord: string | null;
   messages: { from: "gardien" | "personne"; text: string; at: string }[];
   helped: { confirmed: boolean | null } | null;
