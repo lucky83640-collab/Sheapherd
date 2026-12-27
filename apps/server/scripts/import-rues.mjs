@@ -52,6 +52,12 @@ const hasSidewalk = (t) =>
 
 /** Un passage plus court que cela sous une voie ferrée ou une route se fait à pied, même sans trottoir indiqué. */
 const SHORT_TUNNEL_M = 150;
+/**
+ * Beaucoup de vraies rues (« Chemin de la Vieille Chaussée », « Rue Gabriel Dupont ») sont saisies comme allées de maison dans
+ * OpenStreetMap. Une allée qui porte un nom de rue, sans la mention « privé », est traitée comme une rue.
+ */
+const STREET_NAME = /^((grande?|petite?|vieux|vieille|ancien|ancienne|haute?|basse?)[ -])?(grand['’]?rue|rue|ruelle|chemin|impasse|all[ée]es?|route|avenue|boulevard|place|placette|sentier|sente|venelle|traverse|passage|cours|quai|square|mont[ée]e|voie|esplanade|promenade|rond-point)(?![\p{L}])/iu;
+const isNamedStreet = (name) => name !== undefined && STREET_NAME.test(name) && !/priv[ée]|de service/i.test(name);
 /** true si un piéton a le droit de passer et peut le faire raisonnablement. `meters` : longueur de la voie. */
 function walkable(t, meters) {
   const cls = CLASS_INDEX.get(t.highway);
@@ -66,7 +72,7 @@ function walkable(t, meters) {
   // Piste cyclable : seulement si les piétons y sont admis.
   if (kind === "cycleway" && !footOk) return false;
   // Allée privée de maison, service au volant, accès pompiers : pas un passage public sauf mention contraire.
-  if (["driveway", "drive-through", "emergency_access"].includes(t.service) && !footOk && !FOOT_OK.has(t.access)) return false;
+  if (["driveway", "drive-through", "emergency_access"].includes(t.service) && !footOk && !FOOT_OK.has(t.access) && !(t.service === "driveway" && isNamedStreet(t.name))) return false;
   // Tunnel routier sans trottoir, sauf court passage sous une voie ferrée ou une route.
   if (t.tunnel && t.tunnel !== "no" && t.tunnel !== "building_passage" && cls <= 2 && meters() > SHORT_TUNNEL_M && !footOk && !hasSidewalk(t)) return false;
   if (HARD_TRAILS.has(t.sac_scale) || ["no", "horrible"].includes(t.trail_visibility)) return false;

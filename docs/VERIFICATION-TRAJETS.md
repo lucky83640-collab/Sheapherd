@@ -1,6 +1,6 @@
 # Vérification des trajets
 
-Vérification du 26 décembre 2026, données OpenStreetMap du 21 décembre 2026. On ne peut pas contrôler tous les trajets
+Vérification du 27 décembre 2026, données OpenStreetMap du 21 décembre 2026. On ne peut pas contrôler tous les trajets
 possibles : on en tire un grand nombre au hasard et on contrôle chacun automatiquement.
 
 ## Résultat
@@ -9,13 +9,13 @@ possibles : on en tire un grand nombre au hasard et on contrôle chacun automati
 |---|---|
 | Communes testées | 1 483 : les 485 de plus de 20 000 habitants (hors Pacifique) et 998 plus petites tirées au hasard |
 | Demandes (départ, arrivée, jour ou nuit) | 55 420 |
-| Trajets calculés | 55 310 (99,8 %) |
+| Trajets calculés | 55 320 (99,8 %) |
 | Pas de trajet | 5 : 4 vers ou depuis une île, 1 de nuit à Saint-Joseph (La Réunion) |
-| Point à plus de 300 m d'une rue ouverte aux piétons | 105, refusés avec un message clair |
+| Point à plus de 300 m d'une rue ouverte aux piétons | 95, refusés avec un message clair |
 | Trajet recommandé plus exposé que le plus rapide | 0 |
-| Rue interdite aux piétons empruntée | 0 sur 2 774 190 morceaux de rue |
-| Longueur supérieure à 3 fois la ligne droite + 500 m | 245 (0,4 %) |
-| Temps de calcul | 6 ms en moyenne, moins de 0,7 s au pire (trajets de 5 km au plus) |
+| Rue interdite aux piétons empruntée | 0 sur 2 776 101 morceaux de rue |
+| Longueur supérieure à 3 fois la ligne droite + 500 m | 231 (0,4 %) |
+| Temps de calcul | 6 ms en moyenne, moins de 0,9 s au pire (trajets de 5 km au plus) |
 
 En moyenne, l'exposition totale du trajet recommandé est 8 % plus basse que celle du plus rapide.
 
@@ -30,7 +30,7 @@ En moyenne, l'exposition totale du trajet recommandé est 8 % plus basse que cel
 **Accès** : chaque morceau de rue emprunté est recherché dans les données OpenStreetMap d'origine, avec des règles écrites à
 part : ni autoroute, ni voie express sans trottoir, ni `foot=no`, ni accès privé.
 
-**Deuxième calcul** : 500 trajets dans les 25 plus grandes villes, refaits avec un autre programme (Dijkstra de SciPy sur les données
+**Deuxième calcul** (26 décembre, avant la correction des rues nommées ci-dessous) : 500 trajets dans les 25 plus grandes villes, refaits avec un autre programme (Dijkstra de SciPy sur les données
 brutes). 97,8 % des longueurs à moins de 5 % d'écart, 98,8 % à moins de 10 %. Les 122 paires au détour suspect ont aussi été
 refaites : 94 % donnent la même longueur, donc OpenStreetMap ne contient pas de chemin plus court.
 
@@ -38,15 +38,25 @@ refaites : 94 % donnent la même longueur, donc OpenStreetMap ne contient pas de
 
 | | 500 trajets, 25 plus grandes villes | 122 détours suspects |
 |---|---|---|
-| À moins de 5 % d'écart | 79 % | 31 % |
-| À moins de 10 % | 90 % | 39 % |
-| À moins de 20 % | 96 % | 48 % |
-| L'IGN trouve nettement plus court (nous : plus de 20 % de plus) | 8 | 49 |
-| Nous trouvons nettement plus court (plus de 20 % de moins) | 10 | 15 |
+| À moins de 5 % d'écart | 79 % | 33 % |
+| À moins de 10 % | 90 % | 42 % |
+| À moins de 20 % | 96 % | 52 % |
+| L'IGN trouve nettement plus court (nous : plus de 20 % de plus) | 8 | 42 |
+| Nous trouvons nettement plus court (plus de 20 % de moins) | 10 | 16 |
 
-Pour 40 % des détours suspects, l'IGN connaît donc un passage plus court. On ne sait pas s'il manque dans OpenStreetMap,
-s'il est privé, ou si nos règles l'écartent : ces 49 cas restent à examiner un par un. À l'inverse, nos trajets nettement plus
-courts peuvent passer par un chemin que l'IGN ne connaît pas.
+Avant correction, l'IGN trouvait nettement plus court dans 49 détours. Chacun a été comparé aux données OpenStreetMap brutes, avec et
+sans nos règles d'accès :
+
+| Cause | Cas |
+|---|---|
+| Règle trop stricte, **corrigée** : vraie rue avec un nom, saisie comme allée de maison (`service=driveway`) | 7 |
+| Passage privé, interdit aux piétons ou fermé par une barrière dans OpenStreetMap (résidence, voie express, base militaire…) : écarté exprès | 19 |
+| Passage ou raccord absent d'OpenStreetMap | 19 |
+| Passage non interdit, écarté par prudence : allée de maison sans nom (Orvault, Lutzelhouse), piste cyclable (Bègles), sentier à peine visible (Etsaut) | 4 |
+
+Une allée de maison qui porte un nom de rue, sans accès restreint ni mention « privé », est désormais traitée comme une rue. Cela
+concerne plus de 40 000 voies en France. Dans les 19 cas absents, on ne sait pas si le passage de l'IGN est ouvert à tous. À l'inverse,
+nos trajets nettement plus courts peuvent passer par un chemin que l'IGN ne connaît pas.
 
 ## Ce que la vérification ne garantit pas
 
@@ -79,7 +89,7 @@ Les 30 plus grandes villes. « Exposition » : trajet recommandé par rapport au
 | Rennes | 200 / 200 | 2 | −15 % | 80 % | 20 % |
 | Toulon | 196 / 200 | 0 | −7 % | 40 % | 60 % |
 | Reims | 200 / 200 | 0 | −10 % | 57 % | 43 % |
-| Saint-Étienne | 200 / 200 | 0 | −9 % | 64 % | 34 % |
+| Saint-Étienne | 200 / 200 | 0 | −9 % | 64 % | 35 % |
 | Le Havre | 200 / 200 | 2 | −9 % | 77 % | 22 % |
 | Villeurbanne | 200 / 200 | 0 | −8 % | 97 % | 3 % |
 | Dijon | 200 / 200 | 0 | −14 % | 92 % | 8 % |

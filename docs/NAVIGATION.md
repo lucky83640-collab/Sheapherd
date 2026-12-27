@@ -36,14 +36,14 @@ Deux fichiers, produits par `apps/server/scripts/import-rues.mjs` : `rues.bin` (
 compressées) et `rues.json` (index). Le serveur ne lit que les tuiles autour du trajet demandé et en garde au plus
 1,5 million de tronçons en mémoire (`RUES_MAX_TRONCONS`).
 
-- **Toute la France** : 21,3 millions de tronçons, 342 Mo, trop gros pour le dépôt. Mémoire du serveur : environ 500 Mo
+- **Toute la France** : 21,4 millions de tronçons, 343 Mo, trop gros pour le dépôt. Mémoire du serveur : environ 500 Mo
   (330 Mo avec `RUES_MAX_TRONCONS=500000`, un peu plus lent) ; prévoir 1 Go. À poser sur le serveur, puis `RUES_DIR=/chemin/du/dossier`.
 - **Marseille seulement** : `apps/server/data/rues/`, dans le dépôt, utilisé si `RUES_DIR` n'est pas défini (tests, développement).
 
 ### Ce qu'un piéton peut emprunter
 
 Écartés à l'import : autoroutes et voies express (sauf trottoir ou `foot=yes`), `foot=no`, accès privé, réservé aux clients
-ou aux résidents, allées de maison (`service=driveway`), pistes cyclables où les piétons ne sont pas admis, tunnels
+ou aux résidents, allées de maison (`service=driveway`, sauf celles qui portent un nom de rue), pistes cyclables où les piétons ne sont pas admis, tunnels
 routiers de plus de 150 m sans trottoir, sentiers de haute montagne, chemins à l'intérieur d'une école, d'une prison ou d'un terrain
 militaire, et tout passage par une barrière fermée ou privée. Les petits réseaux isolés (cour fermée) sont retirés, les îles
 gardées.
