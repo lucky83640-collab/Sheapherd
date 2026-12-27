@@ -25,6 +25,9 @@ export interface Profile {
   id: string;
   firstName: string;
   identity: "a_faire" | "en_attente" | "verifiee" | "refusee";
+  /** « a_declarer » : inscrit avant la limite d'âge. */
+  age: "a_declarer" | "declare" | "verifie";
+  minAge: number;
   trained: boolean;
   charterVersion: string | null;
   available: boolean;
@@ -107,6 +110,7 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly reason?: string,
   ) {
     super(message);
   }
@@ -131,14 +135,15 @@ async function call<T>(path: string, token?: string, method = "GET", body?: obje
     clearTimeout(timer);
   }
   if (!res.ok) {
-    const data = (await res.json().catch(() => null)) as { error?: unknown } | null;
-    throw new ApiError(res.status, typeof data?.error === "string" ? data.error : `Erreur ${res.status}`);
+    const data = (await res.json().catch(() => null)) as { error?: unknown; reason?: string } | null;
+    throw new ApiError(res.status, typeof data?.error === "string" ? data.error : `Erreur ${res.status}`, data?.reason);
   }
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
 export const publicApi = {
-  register: (firstName: string) => call<{ id: string; token: string }>("/entraide/gardiens", undefined, "POST", { firstName }),
+  register: (firstName: string, birthDate: string) => call<{ id: string; token: string }>("/entraide/gardiens", undefined, "POST", { firstName, birthDate }),
+  minAge: () => call<{ guardianMinAge: number }>("/entraide/statut").then((s) => s.guardianMinAge),
   training: () => call<Training>("/entraide/formation"),
   /** Trajet à pied le plus sûr sur le vrai réseau de rues, quand la ville est couverte. */
   route: async (from: LatLng, to: LatLng): Promise<LatLng[]> => {
@@ -159,6 +164,7 @@ export function guardianApi(token: string) {
   return {
     profile: () => get<Profile>(""),
     remove: () => call<void>("/entraide/moi", token, "DELETE"),
+    declareAge: (birthDate: string) => post<Profile>("/age", { birthDate }),
     requestIdentity: () => post<Profile>("/identite"),
     train: (answers: Record<string, number>) => post<Profile>("/formation", { answers }),
     signCharter: (version: string) => post<Profile>("/charte", { version }),

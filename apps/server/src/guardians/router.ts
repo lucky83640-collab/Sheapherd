@@ -1,13 +1,14 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { z } from "zod";
-import { ALERT_RADIUS_METERS, RADIUS_CHOICES } from "@sheapherd/core";
+import { ALERT_RADIUS_METERS, GUARDIAN_MIN_AGE, RADIUS_CHOICES } from "@sheapherd/core";
 import { isExpoToken } from "./push.js";
 import { GuardianService, HttpError } from "./service.js";
 import { CHARTER, CHARTER_VERSION, LESSONS, passesTraining, publicQuestions } from "./training.js";
 
 const position = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
 const firstName = z.string().trim().min(1).max(40);
+const birthDate = z.string().max(10);
 const withPosition = z.object({ position, accuracy: z.number().min(0).nullish().transform((n) => n ?? null) });
 const message = z.object({ text: z.string().trim().min(1).max(500) });
 const hour = z.number().int().min(0).max(23);
@@ -77,7 +78,7 @@ export function guardiansRouter(service: GuardianService, moderationToken?: stri
   });
 
   /** Dit à l'app principale si l'alerte est proposée, et sous quelle forme. */
-  r.get("/statut", (_req, res) => res.json({ alerts: service.acceptsAlerts ? "test" : "ferme", maxMeters: ALERT_RADIUS_METERS }));
+  r.get("/statut", (_req, res) => res.json({ alerts: service.acceptsAlerts ? "test" : "ferme", maxMeters: ALERT_RADIUS_METERS, guardianMinAge: GUARDIAN_MIN_AGE }));
 
   // ---- Personne aidée ----
   r.post("/personnes", (req, res) => {
@@ -138,12 +139,18 @@ export function guardiansRouter(service: GuardianService, moderationToken?: stri
     res.json({ lessons: LESSONS, questions: publicQuestions(), charter: CHARTER, charterVersion: CHARTER_VERSION }),
   );
   r.post("/gardiens", (req, res) => {
-    res.status(201).json(service.registerGuardian(parse(z.object({ firstName }), req.body).firstName));
+    const body = parse(z.object({ firstName, birthDate }), req.body);
+    res.status(201).json(service.registerGuardian(body.firstName, body.birthDate));
   });
   r.get("/moi", (req, res) => res.json(service.guardianView(me(req))));
   r.delete("/moi", (req, res) => {
     service.removeGuardian(me(req));
     res.status(204).end();
+  });
+  r.post("/moi/age", (req, res) => {
+    const g = me(req);
+    service.declareAge(g, parse(z.object({ birthDate }), req.body).birthDate);
+    res.json(service.guardianView(g));
   });
   r.post("/moi/identite", (req, res) => {
     const g = me(req);
@@ -222,7 +229,13 @@ export function guardiansRouter(service: GuardianService, moderationToken?: stri
   };
   r.get("/moderation", moderator, (_req, res) => res.json(service.moderationQueue()));
   r.post("/moderation/gardiens/:id/identite", moderator, (req, res) => {
-    service.setIdentity(req.params.id, parse(z.object({ approved: z.boolean() }), req.body).approved);
+    // Une identité ne s'accepte pas sans dire si la pièce confirme l'âge.
+    const decision = z.discriminatedUnion("approved", [
+      z.object({ approved: z.literal(true), adult: z.boolean() }),
+      z.object({ approved: z.literal(false) }),
+    ]);
+    const body = parse(decision, req.body);
+    service.setIdentity(req.params.id, body.approved, body.approved && body.adult);
     res.status(204).end();
   });
   r.post("/moderation/alertes/:id/fautif-retrouve", moderator, (req, res) => {

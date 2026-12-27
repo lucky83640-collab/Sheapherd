@@ -7,6 +7,7 @@ import {
   CONTACT_WAIT_MS,
   DEFAULT_REWARD_CONTEXT,
   FUZZY_RADIUS_METERS,
+  GUARDIAN_MIN_AGE,
   GUARDIAN_SILENCE_MS,
   ON_SITE_METERS,
   POSITION_MAX_AGE_MS,
@@ -14,6 +15,7 @@ import {
   SELECTION_WINDOW_MS,
   SUBSCRIPTION_PLANS,
   WALK_SPEED_M_PER_MIN,
+  ageOn,
   alertPermission,
   distanceMeters,
   evaluateClaim,
@@ -55,6 +57,11 @@ export interface Guardian {
   id: string;
   firstName: string;
   identity: "a_faire" | "en_attente" | "verifiee" | "refusee";
+  /**
+   * Âge minimum : déclaré par la personne, puis confirmé avec sa pièce d'identité.
+   * La date de naissance n'est jamais enregistrée.
+   */
+  age: "a_declarer" | "declare" | "verifie";
   trained: boolean;
   charterVersion: string | null;
   available: boolean;
@@ -173,7 +180,11 @@ export class GuardianService {
   ) {
     for (const { kind, id, value } of options.storage?.load() ?? []) {
       if (kind === "personne") this.persons.set(id, value as Person);
-      else if (kind === "gardien") this.guardians.set(id, value as Guardian);
+      else if (kind === "gardien") {
+        const g = value as Guardian;
+        // Inscrit avant la limite d'âge : en pause jusqu'à ce que son âge soit déclaré.
+        this.guardians.set(id, g.age ? g : { ...g, age: "a_declarer", available: false });
+      }
       else if (kind === "jeton") this.tokens.set(id, value as TokenOwner);
       else {
         const alert = value as HelpAlert;
@@ -414,11 +425,34 @@ export class GuardianService {
 
   // ---- Gardien ----
 
-  registerGuardian(firstName: string) {
+  /** Vérifie l'âge sans garder la date. Le refus ne laisse aucune trace. */
+  private checkAge(birthDate: string) {
+    const age = ageOn(birthDate, this.now());
+    if (age === null) throw new HttpError(400, "Cette date de naissance n'est pas valide");
+    if (age < GUARDIAN_MIN_AGE) {
+      throw new HttpError(403, `Merci de vouloir aider. Il faut avoir au moins ${GUARDIAN_MIN_AGE} ans pour devenir Gardien : tu pourras t'inscrire à ce moment-là.`, { reason: "trop_jeune" });
+    }
+  }
+
+  /** Pour un Gardien inscrit avant la limite d'âge. Trop jeune : son compte est effacé. */
+  declareAge(g: Guardian, birthDate: string) {
+    if (g.age !== "a_declarer") return;
+    try {
+      this.checkAge(birthDate);
+    } catch (e) {
+      if (e instanceof HttpError && e.details.reason === "trop_jeune") this.removeGuardian(g);
+      throw e;
+    }
+    g.age = "declare";
+  }
+
+  registerGuardian(firstName: string, birthDate: string) {
+    this.checkAge(birthDate);
     const guardian: Guardian = {
       id: randomUUID(),
       firstName,
       identity: "a_faire",
+      age: "declare",
       trained: false,
       charterVersion: null,
       available: false,
@@ -440,12 +474,12 @@ export class GuardianService {
   }
 
   isReady(g: Guardian) {
-    return g.identity === "verifiee" && g.trained && g.charterVersion !== null;
+    return g.age !== "a_declarer" && g.identity === "verifiee" && g.trained && g.charterVersion !== null;
   }
 
   guardianView(g: Guardian) {
     const { position: _position, positionAt: _positionAt, accuracy: _accuracy, pushToken, ...profile } = g;
-    return { ...profile, notifications: pushToken !== null && this.options.push !== undefined, radiusChoices: RADIUS_CHOICES, ready: this.isReady(g), demo: this.options.demo };
+    return { ...profile, notifications: pushToken !== null && this.options.push !== undefined, radiusChoices: RADIUS_CHOICES, minAge: GUARDIAN_MIN_AGE, ready: this.isReady(g), demo: this.options.demo };
   }
 
   /** Un téléphone ne reçoit que les alertes du dernier compte qui s'y est connecté. */
@@ -686,11 +720,14 @@ export class GuardianService {
 
   // ---- Modération ----
 
-  setIdentity(guardianId: string, approved: boolean) {
+  /** `adult` : la pièce d'identité confirme l'âge minimum. On n'enregistre que ce résultat, pas la date. */
+  setIdentity(guardianId: string, approved: boolean, adult: boolean) {
     const g = this.guardians.get(guardianId);
     if (!g) throw new HttpError(404, "Gardien introuvable");
-    g.identity = approved ? "verifiee" : "refusee";
-    if (!approved) this.setAvailability(g, { available: false });
+    const accepted = approved && adult;
+    g.identity = accepted ? "verifiee" : "refusee";
+    if (accepted) g.age = "verifie";
+    else this.setAvailability(g, { available: false });
   }
 
   markOffenderFound(alertId: string) {

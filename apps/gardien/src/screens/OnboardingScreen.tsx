@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Image, Modal, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { GuardianApi, Profile } from "../api";
+import { ApiError, type GuardianApi, type Profile } from "../api";
+import { BirthDateField, toIsoDate } from "../components/BirthDateField";
 import { Button, Done, Group, Note, Row, page, text } from "../components/ui";
 import { colors } from "../theme";
 import { CharterSheet, TrainingSheet } from "./TrainingSheets";
@@ -19,11 +20,13 @@ export function OnboardingScreen({
   profile,
   onChange,
   onRefresh,
+  onSignedOut,
 }: {
   api: GuardianApi;
   profile: Profile;
   onChange: (p: Profile) => void;
   onRefresh: () => void;
+  onSignedOut: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const [sheet, setSheet] = useState<"formation" | "charte" | null>(null);
@@ -34,6 +37,8 @@ export function OnboardingScreen({
     setError(null);
     api.requestIdentity().then(onChange, (e: Error) => setError(e.message));
   };
+  if (profile.age === "a_declarer") return <AgeScreen api={api} profile={profile} onChange={onChange} onSignedOut={onSignedOut} />;
+
   const finished = (p: Profile) => {
     onChange(p);
     setSheet(null);
@@ -110,6 +115,54 @@ export function OnboardingScreen({
         {sheet === "charte" && <CharterSheet api={api} onDone={finished} onClose={() => setSheet(null)} />}
       </Modal>
     </>
+  );
+}
+
+/** Pour les Gardiens inscrits avant la limite d'âge. */
+function AgeScreen({ api, profile, onChange, onSignedOut }: { api: GuardianApi; profile: Profile; onChange: (p: Profile) => void; onSignedOut: () => void }) {
+  const insets = useSafeAreaInsets();
+  const [birth, setBirth] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const birthDate = toIsoDate(birth);
+
+  const send = async () => {
+    if (!birthDate) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onChange(await api.declareAge(birthDate));
+    } catch (e) {
+      setBusy(false);
+      if (e instanceof ApiError && e.reason === "trop_jeune") {
+        Alert.alert("Tu ne peux pas encore être Gardien", `${e.message} Ton compte est supprimé.`);
+        return onSignedOut();
+      }
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView style={page.root} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <ScrollView
+        contentContainerStyle={[page.content, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 18 }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Image source={require("../../assets/logo-tile.png")} style={styles.logo} />
+        <View style={styles.head}>
+          <Text style={styles.title} accessibilityRole="header">
+            Vérifions ton âge
+          </Text>
+          <Text style={[text.sub, text.center]}>C'est une nouvelle étape. Tu ne reçois pas d'alerte en attendant.</Text>
+        </View>
+        <Group padded>
+          <BirthDateField value={birth} onChange={setBirth} minAge={profile.minAge} />
+        </Group>
+        {error && <Text style={text.error}>{error}</Text>}
+        <View style={styles.flex} />
+        <Button title="Continuer" onPress={() => void send()} busy={busy} disabled={!birthDate} />
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 

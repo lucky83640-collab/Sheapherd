@@ -20,7 +20,7 @@ et « Simuler mon arrivée ». Ne jamais activer ce mode sur un serveur public :
 
 ## Parcours
 
-1. **Inscription** : prénom, identité, formation (5 leçons, 3 questions), charte.
+1. **Inscription** : prénom, date de naissance, identité, formation (5 leçons, 3 questions), charte.
 2. **Disponible** : app ouverte, la position part toutes les 5 s. App fermée, elle part
    au plus une fois par minute s'il a bougé de 40 m, sinon toutes les 5 min. En pause, rien n'est envoyé.
 3. **Alerte reçue** : zone approximative de 150 m de rayon.
@@ -31,6 +31,10 @@ et « Simuler mon arrivée ». Ne jamais activer ce mode sur un serveur public :
 
 ## Règles appliquées par le serveur
 
+- **18 ans minimum** pour devenir Gardien, sans maximum (`GUARDIAN_MIN_AGE`). La date de naissance sert au calcul et n'est pas
+  enregistrée : le serveur garde « déclaré », puis « vérifié » quand la pièce d'identité le confirme. Un refus ne laisse aucune
+  trace. Un Gardien inscrit avant cette règle est en pause jusqu'à ce qu'il donne sa date. Avant le contrôle d'identité,
+  l'âge reste une déclaration : quelqu'un peut mentir.
 - **Abonnement** nécessaire pour alerter les Gardiens. Aujourd'hui, seul un abonnement de test gratuit existe.
 - **1 alerte par mois civil** (heure de Paris), non cumulable.
 - **Plainte obligatoire** après une alerte avant d'en lancer une autre.
@@ -123,7 +127,7 @@ Dans Shepherd, activer d'abord l'abonnement de test, dans l'espace SOS.
 - [ ] Avis d'un avocat (sécurité privée / CNAPS, RGPD) : voir `LEGAL-SECURITE.md`
 - [ ] Sortir l'alerte du bouton SOS de son statut de **test**, une fois les points ci-dessous réglés
 - [ ] Notifications : compte Expo, clé Apple, puis essai sur de vrais téléphones
-- [ ] Prestataire de vérification d'identité : l'app n'en collecte aucune, les demandes restent en attente
+- [ ] Prestataire de vérification d'identité : l'app n'en collecte aucune, les demandes restent en attente. Il doit aussi confirmer l'âge (`adult`)
 - [ ] Vérification des achats Apple et Google, et comptes liés à un téléphone (sinon une réinscription contourne la limite)
 - [ ] Serveur en ligne en HTTPS, avec sauvegarde du fichier de données et clé gardée à part
 - [ ] Formation relue par un professionnel

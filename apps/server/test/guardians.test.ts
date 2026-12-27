@@ -34,10 +34,10 @@ async function newPerson(subscribed = true) {
 }
 
 async function newGuardian(firstName = "Karim") {
-  const { id, token } = (await request(app).post("/entraide/gardiens").send({ firstName })).body;
+  const { id, token } = (await request(app).post("/entraide/gardiens").send({ firstName, birthDate: "1990-05-04" })).body;
   const g = as(token);
   await g.post("/moi/identite");
-  await mod().post(`/moderation/gardiens/${id}/identite`, { approved: true });
+  await mod().post(`/moderation/gardiens/${id}/identite`, { approved: true, adult: true });
   await g.post("/moi/formation", { answers: { q1: 1, q2: 0, q3: 2 } });
   await g.post("/moi/charte", { version: "2026-12" });
   await g.put("/moi/disponibilite", { available: true });
@@ -68,14 +68,14 @@ beforeEach(() => {
 
 describe("inscription du Gardien", () => {
   it("n'ouvre la disponibilité qu'après toutes les étapes, avec une identité validée par la modération", async () => {
-    const { id, token } = (await request(app).post("/entraide/gardiens").send({ firstName: "Karim" })).body;
+    const { id, token } = (await request(app).post("/entraide/gardiens").send({ firstName: "Karim", birthDate: "1990-05-04" })).body;
     const g = as(token);
     expect((await g.post("/moi/identite")).body.identity).toBe("en_attente");
     expect((await g.post("/moi/formation", { answers: { q1: 0, q2: 0, q3: 2 } })).status).toBe(422);
     await g.post("/moi/formation", { answers: { q1: 1, q2: 0, q3: 2 } });
     await g.post("/moi/charte", { version: "2026-12" });
     expect((await g.put("/moi/disponibilite", { available: true })).status).toBe(403);
-    await mod().post(`/moderation/gardiens/${id}/identite`, { approved: true });
+    await mod().post(`/moderation/gardiens/${id}/identite`, { approved: true, adult: true });
     expect((await g.put("/moi/disponibilite", { available: true })).body.available).toBe(true);
   });
 
@@ -89,6 +89,54 @@ describe("inscription du Gardien", () => {
     app = createApp(store, { guardians: service });
     expect((await mod().get("/moderation")).status).toBe(403);
     expect((await g.post("/demo/alerte")).status).toBe(404);
+  });
+});
+
+describe("âge minimum", () => {
+  const signUp = (birthDate?: string) => request(app).post("/entraide/gardiens").send({ firstName: "Léo", birthDate });
+
+  it("refuse poliment avant 18 ans, sans rien garder", async () => {
+    const refused = await signUp("2008-12-11"); // 18 ans demain
+    expect(refused.status).toBe(403);
+    expect(refused.body).toMatchObject({ reason: "trop_jeune", error: expect.stringContaining("au moins 18 ans") });
+    expect(service.guardians.size).toBe(0);
+    expect((await signUp("2008-12-10")).status).toBe(201);
+  });
+
+  it("exige une vraie date, et n'enregistre pas la date", async () => {
+    for (const d of [undefined, "", "2008-02-31", "2030-01-01"]) expect((await signUp(d)).status).toBe(400);
+    const { token } = (await signUp("1990-05-04")).body;
+    expect((await as(token).get("/moi")).body).toMatchObject({ age: "declare", minAge: 18 });
+    expect(JSON.stringify([...service.guardians.values()])).not.toContain("1990");
+  });
+
+  it("fait confirmer l'âge avec l'identité", async () => {
+    const { id, token } = (await signUp("1990-05-04")).body;
+    const g = as(token);
+    await g.post("/moi/identite");
+    expect((await mod().post(`/moderation/gardiens/${id}/identite`, { approved: true })).status).toBe(400);
+    await mod().post(`/moderation/gardiens/${id}/identite`, { approved: true, adult: false });
+    expect((await g.get("/moi")).body).toMatchObject({ identity: "refusee", ready: false });
+    await mod().post(`/moderation/gardiens/${id}/identite`, { approved: true, adult: true });
+    expect((await g.get("/moi")).body).toMatchObject({ identity: "verifiee", age: "verifie" });
+  });
+
+  it("met en pause un Gardien déjà inscrit jusqu'à ce que son âge soit déclaré", async () => {
+    const old = (id: string) => {
+      const { age: _age, ...before } = service.guardians.get(id)!;
+      return { kind: "gardien" as const, id, value: before };
+    };
+    const [adult, minor] = [await newGuardian("Majeur"), await newGuardian("Mineur")];
+    await adult.at(100);
+    const tokens = [...(service as unknown as { tokens: Map<string, unknown> }).tokens].map(([id, value]) => ({ kind: "jeton" as const, id, value }));
+    const records = [old(adult.id), old(minor.id), ...tokens];
+    start({ storage: { load: () => records, save: () => undefined, close: () => undefined } });
+    expect((await adult.get("/moi")).body).toMatchObject({ age: "a_declarer", ready: false, available: false, trained: true });
+    expect((await adult.put("/moi/disponibilite", { available: true })).status).toBe(403);
+    expect((await adult.post("/moi/age", { birthDate: "1990-05-04" })).body).toMatchObject({ age: "declare", ready: true });
+    expect((await adult.put("/moi/disponibilite", { available: true })).status).toBe(200);
+    expect((await minor.post("/moi/age", { birthDate: "2012-01-01" })).body.reason).toBe("trop_jeune");
+    expect((await minor.get("/moi")).status).toBe(401);
   });
 });
 
@@ -165,7 +213,7 @@ describe("ouverture des alertes", () => {
     service = new GuardianService({ demo: false, activeSubscribers: () => 0 });
     app = createApp(store, { guardians: service });
     const p = await newPerson();
-    expect((await request(app).get("/entraide/statut")).body).toEqual({ alerts: "ferme", maxMeters: 500 });
+    expect((await request(app).get("/entraide/statut")).body).toEqual({ alerts: "ferme", maxMeters: 500, guardianMinAge: 18 });
     expect((await p.post("/alertes", { position: VICTIM })).status).toBe(403);
     expect(service.alerts).toHaveLength(0);
   });

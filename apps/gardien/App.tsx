@@ -78,7 +78,7 @@ function Main() {
       </View>
     );
   }
-  if (!profile.ready) return <OnboardingScreen api={api} profile={profile} onChange={setProfile} onRefresh={load} />;
+  if (!profile.ready) return <OnboardingScreen api={api} profile={profile} onChange={setProfile} onRefresh={load} onSignedOut={signOut} />;
   return <HomeScreen api={api} profile={profile} onChange={setProfile} onSignedOut={signOut} />;
 }
 
