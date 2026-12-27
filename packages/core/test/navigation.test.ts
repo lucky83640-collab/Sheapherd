@@ -54,6 +54,32 @@ describe("planRoutes", () => {
     expect(safe.cameras).toBe(1);
   });
 
+  it("préfère, la nuit seulement, la rue aux lampadaires serrés à type de rue et caméras égaux", () => {
+    // La ruelle directe devient une rue éclairée comme l'autre, avec des lampadaires espacés (1) face à serrés (7).
+    const g: NavGraph = {
+      ...graph(),
+      edgeFootfall: new Float32Array(4).fill(0.5),
+      edgeLit: new Uint8Array(4).fill(1),
+      edgeCameras: new Uint8Array(4),
+      edgeCameraIds: new Map(),
+      edgeVigilanceNight: new Uint8Array(4).fill(1),
+      edgeFlags: new Uint8Array([1 << 5, 1 << 5, 7 << 5, 7 << 5]),
+    };
+    expect(planRoutes(g, A, D, true).at(-1)).toMatchObject({ lengthMeters: 440, profile: "equilibre" });
+    expect(planRoutes(g, A, D, false).map((r) => r.lengthMeters)).toEqual([400]);
+  });
+
+  it("préfère la rue filmée, de jour comme de nuit", () => {
+    const g: NavGraph = {
+      ...graph(),
+      edgeFootfall: new Float32Array(4).fill(0.5),
+      edgeLit: new Uint8Array(4).fill(1),
+      edgeCameras: new Uint8Array([0, 0, 3, 3]),
+      edgeVigilanceNight: new Uint8Array(4).fill(1),
+    };
+    for (const night of [true, false]) expect(planRoutes(g, A, D, night).at(-1)!.lengthMeters).toBe(440);
+  });
+
   it("donne un tracé continu du départ à l'arrivée", () => {
     const [route] = planRoutes(graph(), A, D, false);
     expect(route.positions[0]).toEqual(A);

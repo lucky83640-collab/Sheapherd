@@ -21,6 +21,7 @@ import { VigilanceLayer } from "../components/VigilanceLayer";
 import { ZoneToast } from "../components/ZoneToast";
 import { SearchBar } from "../components/SearchBar";
 import type { Place } from "../geocoding";
+import { RouteLandmarks } from "../components/RouteLandmarks";
 import { UserLocationMarker } from "../components/UserLocationMarker";
 import { distanceMeters, pointInPolygon } from "../geo";
 import { useUserLocation } from "../location/useUserLocation";
@@ -36,6 +37,8 @@ import { useNow } from "../useNow";
 import { VIEW_STYLE, boundsToLoad, pickLabels, type MapLabel } from "../zones";
 import { colors, radius, shadow, noDataSolid, vigilanceSolid } from "../theme";
 
+/** Avance prise sur la nuit pour choisir un trajet éclairé : une marche d'une demi-heure. */
+const DUSK_MS = 30 * 60_000;
 const toCoord = (p: { lat: number; lng: number }) => ({ latitude: p.lat, longitude: p.lng });
 
 /** Région affichée tant qu'on n'a pas la position (démo : Vieux-Port, Marseille). */
@@ -210,7 +213,8 @@ export function MapScreen() {
 
   const origin: LatLng | null = position ? { lat: position.lat, lng: position.lng } : fallbackOrigin;
   // Le départ n'est recalculé que si l'on s'est déplacé d'environ 50 m, pas à chaque position GPS.
-  const routeNight = origin ? isNight(now, origin) : night;
+  // Départ peu avant la nuit : une partie du trajet se fera dans le noir, l'éclairage compte déjà.
+  const routeNight = origin ? isNight(now, origin) || isNight(new Date(now.getTime() + DUSK_MS), origin) : night;
   const originKey = origin ? `${origin.lat.toFixed(3)},${origin.lng.toFixed(3)}` : null;
 
   const navigatingRef = useRef(false);
@@ -375,6 +379,7 @@ export function MapScreen() {
             />
           </>
         )}
+        {activeRoute && <RouteLandmarks route={activeRoute} region={region} />}
         {activeRoute?.worst && (
           <Polyline
             coordinates={activeRoute.worst.positions.map(toCoord)}

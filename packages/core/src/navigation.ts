@@ -22,7 +22,7 @@ export const PROFILE_LABELS: Record<RouteProfile, string> = {
 };
 
 /** Poids du risque dans le coût d'un tronçon (coût = longueur × (1 + α × risque)). */
-export const PROFILE_ALPHA: Record<RouteProfile, number> = { rapide: 0, equilibre: 0.8, recommande: 2.5 };
+export const PROFILE_ALPHA: Record<RouteProfile, number> = { rapide: 0, equilibre: 1.2, recommande: 4 };
 
 /** Vitesse de marche en m/min (4,8 km/h). */
 export const WALK_SPEED_M_PER_MIN = 80;
@@ -42,7 +42,7 @@ export interface NavGraph {
   edgeCameras: Uint8Array;
   /** Identifiants des caméras proches de chaque tronçon (pour ne compter chaque caméra qu'une fois). */
   edgeCameraIds?: Map<number, number[]>;
-  /** Combinaison de EDGE_FAST_ROAD, EDGE_CLOSED_AT_NIGHT et EDGE_IN_PARK. */
+  /** Combinaison de EDGE_FAST_ROAD, EDGE_CLOSED_AT_NIGHT, EDGE_IN_PARK et de la densité de lampadaires (`lampLevel`). */
   edgeFlags?: Uint8Array;
   /** Niveau de vigilance (0 à 4) de jour et de nuit, VIGILANCE_UNKNOWN sans données officielles. */
   edgeVigilanceDay: Uint8Array;
@@ -73,6 +73,14 @@ export const EDGE_FAST_ROAD = 4;
 export const EDGE_CLOSED_AT_NIGHT = 8;
 /** Parc dont les horaires ne sont pas connus. */
 export const EDGE_IN_PARK = 16;
+
+/**
+ * Densité de lampadaires le long d'une rue éclairée : 0 non mesurée, puis une marche tous les
+ * 1,5 lampadaire pour 100 m, de 1 (moins de 1,5) à 7 (9 ou plus). Les deux trottoirs comptent.
+ */
+export const lampLevel = (g: NavGraph, e: number) => (g.edgeFlags ? g.edgeFlags[e] >> 5 : 0);
+/** Risque ajouté la nuit dans une rue éclairée, selon la densité de lampadaires. */
+const lampRisk = (level: number) => (level === 0 ? 0.3 : 0.1 * (7 - level));
 
 /** Géométrie d'un tronçon, sommets de départ et d'arrivée compris. */
 export function edgeGeometry(g: NavGraph, e: number): LatLng[] {
@@ -108,24 +116,26 @@ export function buildAdjacency(nodeCount: number, edgeFrom: Int32Array, edgeTo: 
 }
 
 /**
- * Risque d'un tronçon, de 0 (rue sûre) à ~2.
+ * Risque d'un tronçon, de 0 (rue sûre) à ~2,9.
  * - vigilance de la cellule traversée : 0,2 par niveau (0,3 sans données : ni sûre, ni signalée) ;
- * - la nuit, rue non éclairée : +0,6, ou +0,3 si l'éclairage n'est pas renseigné ;
+ * - la nuit, éclairage : de 0 (9 lampadaires ou plus pour 100 m) à +0,6 (moins de 1,5), +0,3 si la rue est éclairée
+ *   sans que les lampadaires soient comptés, +0,7 si l'éclairage n'est pas renseigné, +1 sans éclairage ;
  * - la nuit, parc aux horaires inconnus : +0,2 ;
  * - route rapide sans trottoir : +0,5, de jour comme de nuit ;
- * - rue peu fréquentée : jusqu'à +0,4 ;
- * - caméras : -0,03 par caméra, 3 au plus (effet faible, d'après la littérature).
+ * - type de rue, faute de comptages de passants : jusqu'à +0,15 pour une voie sans doute déserte ;
+ * - caméras : +0,36 sans caméra connue, 0,12 de moins par caméra, 3 au plus.
  */
 export function edgeRisk(g: NavGraph, e: number, night: boolean): number {
   const vig = night ? g.edgeVigilanceNight[e] : g.edgeVigilanceDay[e];
-  let r = (vig === VIGILANCE_UNKNOWN ? 0.3 : 0.2 * vig) + 0.4 * (1 - g.edgeFootfall[e]) - 0.03 * Math.min(3, g.edgeCameras[e]);
+  let r = (vig === VIGILANCE_UNKNOWN ? 0.3 : 0.2 * vig) + 0.15 * (1 - g.edgeFootfall[e]) + 0.12 * (3 - Math.min(3, g.edgeCameras[e]));
   if (night) {
-    if (g.edgeLit[e] === LIT_NO) r += 0.6;
-    else if (g.edgeLit[e] === LIT_UNKNOWN) r += 0.3;
+    if (g.edgeLit[e] === LIT_NO) r += 1;
+    else if (g.edgeLit[e] === LIT_UNKNOWN) r += 0.7;
+    else r += lampRisk(lampLevel(g, e));
     if (hasFlag(g, e, EDGE_IN_PARK)) r += 0.2;
   }
   if (hasFlag(g, e, EDGE_FAST_ROAD)) r += 0.5;
-  return Math.max(0, r);
+  return r;
 }
 
 class MinHeap {
@@ -406,7 +416,7 @@ function describe(g: NavGraph, path: PathPart[], profile: RouteProfile, night: b
     if (g.edgeMainStreet[e]) main += len;
     for (const id of g.edgeCameraIds?.get(e) ?? []) cameraIds.add(id);
     const risk = edgeRisk(g, e, night);
-    scoreSum += len * Math.max(0, 100 - 45 * risk);
+    scoreSum += len * Math.max(0, 100 - 35 * risk);
     if (len >= 20 && risk > worstRisk) {
       worstPart = { part, geometry, length: len };
       worstRisk = risk;
@@ -424,12 +434,13 @@ function describe(g: NavGraph, path: PathPart[], profile: RouteProfile, night: b
   if (cameras > 0) reasons.push(`${cameras} caméra${cameras > 1 ? "s" : ""} connue${cameras > 1 ? "s" : ""} sur le trajet`);
 
   let worst: PlannedRoute["worst"] = null;
-  if (worstPart && worstRisk >= 0.5) {
+  if (worstPart && worstRisk >= 1) {
     const worstE = worstPart.part.edge;
     const why: string[] = [];
     if (hasFlag(g, worstE, EDGE_FAST_ROAD)) why.push("route rapide sans trottoir");
     if (night && g.edgeLit[worstE] === LIT_NO) why.push("peu éclairé");
     if (night && g.edgeLit[worstE] === LIT_UNKNOWN) why.push("éclairage non renseigné");
+    if (night && g.edgeLit[worstE] === LIT_YES && [1, 2].includes(lampLevel(g, worstE))) why.push("lampadaires espacés");
     if (g.edgeFootfall[worstE] < 0.35) why.push("peu fréquenté");
     const vig = night ? g.edgeVigilanceNight[worstE] : g.edgeVigilanceDay[worstE];
     if (vig >= 3 && vig !== VIGILANCE_UNKNOWN) why.push("vigilance élevée");

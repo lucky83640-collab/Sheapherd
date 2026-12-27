@@ -105,7 +105,11 @@ export function createApp(store = new Store()) {
       night,
       attribution: streets.attribution,
       osmDate: streets.osmDate,
-      routes: plan.routes.map(({ parts: _parts, ...r }) => r),
+      routes: plan.routes.map((route) => {
+        const { parts: _parts, ...r } = route;
+        const { lamps, cameras } = streets.landmarks(route, plan.graph);
+        return { ...r, lampPositions: lamps, cameraPositions: cameras };
+      }),
     });
   });
 

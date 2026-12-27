@@ -4,14 +4,15 @@
  * 0,05° que le serveur charge à la demande. Voir docs/NAVIGATION.md pour la préparation des extraits.
  *
  * Usage : node --max-old-space-size=12000 scripts/import-rues.mjs --out <dossier> --date AAAA-MM-JJ \
- *           [--zone "Marseille"] [--bbox sud,ouest,nord,est] <extrait.osm.pbf> ...
+ *           [--zone "Marseille"] [--bbox sud,ouest,nord,est] [--lampadaires lampadaires.csv] <extrait.osm.pbf> ...
+ * --lampadaires : inventaires publics rassemblés par france/eclairage.py, ajoutés aux lampadaires d'OpenStreetMap.
  * Les extraits doivent porter les coordonnées sur les voies (osmium add-locations-to-ways). Nécessite osmium-tool.
  *
  * Licence : données © les contributeurs d'OpenStreetMap, ODbL. Les fichiers produits restent sous ODbL. Les
  * signalements Shepherd n'y sont JAMAIS fusionnés, pour ne pas tomber sous le partage à l'identique.
  */
 import { spawn } from "node:child_process";
-import { closeSync, mkdirSync, openSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { brotliCompressSync, constants } from "node:zlib";
 import { latLngToCell } from "h3-js";
@@ -25,9 +26,10 @@ const option = (name) => {
 const outDir = option("out");
 const date = option("date");
 const zone = option("zone") ?? "la France";
+const lampsFile = option("lampadaires");
 const bbox = option("bbox")?.split(",").map(Number) ?? null;
 if (!outDir || !date || args.length === 0) {
-  console.error("Usage : node scripts/import-rues.mjs --out <dossier> --date AAAA-MM-JJ [--zone Marseille] [--bbox s,o,n,e] <extrait.osm.pbf> ...");
+  console.error("Usage : node scripts/import-rues.mjs --out <dossier> --date AAAA-MM-JJ [--zone Marseille] [--bbox s,o,n,e] [--lampadaires f.csv] <extrait.osm.pbf> ...");
   process.exit(1);
 }
 const started = Date.now();
@@ -52,6 +54,12 @@ const hasSidewalk = (t) =>
 
 /** Un passage plus court que cela sous une voie ferrée ou une route se fait à pied, même sans trottoir indiqué. */
 const SHORT_TUNNEL_M = 150;
+/**
+ * Beaucoup de vraies rues (« Chemin de la Vieille Chaussée », « Rue Gabriel Dupont ») sont saisies comme allées de maison dans
+ * OpenStreetMap. Une allée qui porte un nom de rue, sans la mention « privé », est traitée comme une rue.
+ */
+const STREET_NAME = /^((grande?|petite?|vieux|vieille|ancien|ancienne|haute?|basse?)[ -])?(grand['’]?rue|rue|ruelle|chemin|impasse|all[ée]es?|route|avenue|boulevard|place|placette|sentier|sente|venelle|traverse|passage|cours|quai|square|mont[ée]e|voie|esplanade|promenade|rond-point)(?![\p{L}])/iu;
+const isNamedStreet = (name) => name !== undefined && STREET_NAME.test(name) && !/priv[ée]|de service/i.test(name);
 /** true si un piéton a le droit de passer et peut le faire raisonnablement. `meters` : longueur de la voie. */
 function walkable(t, meters) {
   const cls = CLASS_INDEX.get(t.highway);
@@ -66,7 +74,7 @@ function walkable(t, meters) {
   // Piste cyclable : seulement si les piétons y sont admis.
   if (kind === "cycleway" && !footOk) return false;
   // Allée privée de maison, service au volant, accès pompiers : pas un passage public sauf mention contraire.
-  if (["driveway", "drive-through", "emergency_access"].includes(t.service) && !footOk && !FOOT_OK.has(t.access)) return false;
+  if (["driveway", "drive-through", "emergency_access"].includes(t.service) && !footOk && !FOOT_OK.has(t.access) && !(t.service === "driveway" && isNamedStreet(t.name))) return false;
   // Tunnel routier sans trottoir, sauf court passage sous une voie ferrée ou une route.
   if (t.tunnel && t.tunnel !== "no" && t.tunnel !== "building_passage" && cls <= 2 && meters() > SHORT_TUNNEL_M && !footOk && !hasSidewalk(t)) return false;
   if (HARD_TRAILS.has(t.sac_scale) || ["no", "horrible"].includes(t.trail_visibility)) return false;
@@ -83,6 +91,9 @@ const FAST_ROAD = 4, CLOSED_AT_NIGHT = 8, IN_PARK = 16;
 const OTHER_LEVEL = 32;
 /** Trottoir ou passage piéton : public même le long d'une école ou d'un parc. Non écrit. */
 const SIDEWALK = 64;
+/** Densité de lampadaires, écrite dans les bits 5 à 7 : 0 non mesurée, puis une marche tous les 1,5 pour 100 m, jusqu'à 7 (au moins 9). */
+const LAMP_LEVEL_SHIFT = 5;
+const WRITTEN_FLAGS = 31;
 const litOf = (v) =>
   v === undefined || v === "" ? LIT_UNKNOWN : ["no", "disused"].includes(v) ? LIT_NO : ["yes", "24/7", "automatic", "sunset-sunrise"].includes(v) ? LIT_YES : LIT_UNKNOWN;
 /** Route rapide (70 km/h ou plus) sans trottoir : légale à pied, mais dangereuse. */
@@ -225,6 +236,40 @@ await read(["node", "relation"], (line) => {
   }
 });
 log(`${cameras.length} caméras, ${lampsLat.n} lampadaires, ${blockedIds.size} barrières fermées, ${areaRules.length} relations de surfaces`);
+
+// Inventaires des villes. Un lampadaire d'OpenStreetMap à moins de 12 m d'un point d'inventaire est le même : on ne le compte qu'une fois.
+const LAMP_CELL = 9; // résolution H3
+const inventoryCells = new Map(); // cellule → [points d'inventaire, dont inventaire complet]
+{
+  const osm = lampsLat.n;
+  const osmLat = lampsLat.a.slice(0, osm), osmLng = lampsLng.a.slice(0, osm);
+  lampsLat.n = lampsLng.n = 0;
+  const near = new Map();
+  for (const line of lampsFile ? readFileSync(lampsFile, "utf8").split("\n") : []) {
+    if (!line) continue;
+    const [lat, lng, complete] = line.split(";").map(Number);
+    if (!inBbox(lat, lng)) continue;
+    const la = e5(lat), ln = e5(lng), k = Math.floor(la / 20) * 1e6 + Math.floor(ln / 20);
+    lampsLat.push(la);
+    lampsLng.push(ln);
+    if (near.has(k)) near.get(k).push(la, ln); else near.set(k, [la, ln]);
+    const cell = latLngToCell(lat, lng, LAMP_CELL), c = inventoryCells.get(cell) ?? [0, 0];
+    c[0]++;
+    c[1] += complete;
+    inventoryCells.set(cell, c);
+  }
+  const inventory = lampsLat.n;
+  for (let i = 0; i < osm; i++) {
+    const la = osmLat[i], ln = osmLng[i], y = Math.floor(la / 20), x = Math.floor(ln / 20);
+    let known = false;
+    for (let a = -1; a <= 1 && !known; a++) for (let b = -1; b <= 1 && !known; b++) {
+      const l = near.get((y + a) * 1e6 + x + b) ?? [];
+      for (let j = 0; j < l.length && !known; j += 2) known = dist(la, ln, l[j], l[j + 1]) <= 12;
+    }
+    if (!known) { lampsLat.push(la); lampsLng.push(ln); }
+  }
+  log(`${inventory} lampadaires d'inventaires, ${osm - (lampsLat.n - inventory)} doublons d'OpenStreetMap retirés, ${lampsLat.n} en tout`);
+}
 
 const ids = new IdMap(bbox ? 20 : 27);
 const nodeLat = new Grow(Int32Array), nodeLng = new Grow(Int32Array);
@@ -524,6 +569,7 @@ const TILE = 5000; // 0,05°
 const eTile = new Float64Array(E).fill(NaN);
 const eLat = new Int32Array(E), eLng = new Int32Array(E); // milieu du tronçon
 const eCams = new Map();
+const perLevel = [0, 0, 0, 0, 0, 0, 0, 0]; // mètres par densité de lampadaires
 const perFlag = { lit: 0, dark: 0, unknown: 0, night: 0, park: 0, fast: 0 };
 for (let e = 0; e < E; e++) {
   if (wrong[e] || !kept.has(find(eA.a[e]))) continue;
@@ -532,10 +578,30 @@ for (let e = 0; e < E; e++) {
   const half = (pts.length >> 2) * 2;
   const la = pts[half], ln = pts[half + 1];
   let f = eFlags[e];
-  if ((f & 3) === LIT_UNKNOWN && lampsLat.n) {
+  f &= WRITTEN_FLAGS;
+  if (lampsLat.n) {
     let near = 0;
-    for (let i = 0; i < pts.length; i += 2) if (lampsNear(pts[i], pts[i + 1], 30).length) near++;
-    if (near >= (pts.length / 2) * 0.6) f = (f & ~3) | LIT_YES;
+    const lamps = new Set();
+    for (let i = 0; i < pts.length; i += 2) {
+      const l = lampsNear(pts[i], pts[i + 1], 30);
+      if (l.length) near++;
+      for (const x of l) lamps.add(x);
+    }
+    const covered = near >= (pts.length / 2) * 0.6;
+    const [listed, complete] = inventoryCells.get(latLngToCell(la / 1e5, ln / 1e5, LAMP_CELL)) ?? [0, 0];
+    if ((f & 3) === LIT_UNKNOWN) {
+      if (covered) f = (f & ~3) | LIT_YES;
+      // Inventaire complet de la ville : pas de lampadaire le long de cette rue.
+      else if (complete >= 10) f = (f & ~3) | LIT_NO;
+    }
+    if ((f & 3) === LIT_YES) {
+      // Lampadaires pour 100 m : ceux à moins de 30 m du tronçon s'étalent sur sa longueur plus 30 m à chaque bout.
+      const per100 = (lamps.size * 100) / (len + 60);
+      const level = Math.min(7, 1 + Math.floor(per100 / 1.5));
+      // Hors inventaire, peu de lampadaires dans OpenStreetMap veut surtout dire « pas encore saisis ».
+      if (listed >= 10 || level > 1) f |= level << LAMP_LEVEL_SHIFT;
+    }
+    perLevel[(f >> LAMP_LEVEL_SHIFT) & 7] += len;
   }
   if (cameras.length) {
     const cams = new Set();
@@ -551,6 +617,7 @@ for (let e = 0; e < E; e++) {
   eLng[e] = ln;
   eTile[e] = Math.floor(la / TILE) * 1e5 + Math.floor(ln / TILE) + 50000;
 }
+log("km par densité de lampadaires (0 : non mesurée) :", perLevel.map((v) => Math.round(v / 1000)));
 log("km :", Object.fromEntries(Object.entries(perFlag).map(([k, v]) => [k, Math.round(v / 1000)])));
 
 // ---------- Écriture ----------
@@ -571,6 +638,15 @@ class Column {
   s(x) { this.u(x < 0 ? -2 * x - 1 : 2 * x); }
   get bytes() { return this.b.subarray(0, this.n); }
 }
+// Lampadaires et caméras de chaque tuile, pour les montrer le long du trajet.
+const tileOf = (la, ln) => Math.floor(la / TILE) * 1e5 + Math.floor(ln / TILE) + 50000;
+const tileLamps = new Map();
+for (let i = 0; i < lampsLat.n; i++) { const k = tileOf(lampsLat.a[i], lampsLng.a[i]), l = tileLamps.get(k); if (l) l.push(i); else tileLamps.set(k, [i]); }
+/** Points triés du sud au nord, en différences [lat, lng, lat, lng…]. */
+const packPoints = (points) => {
+  let la = 0, ln = 0;
+  return points.sort((a, b) => a[0] - b[0] || a[1] - b[1]).flatMap(([y, x]) => { const d = [y - la, x - ln]; la = y; ln = x; return d; });
+};
 mkdirSync(outDir, { recursive: true });
 const fd = openSync(`${outDir}/rues.bin`, "w");
 const index = {};
@@ -578,7 +654,7 @@ let offset = 0, edgesOut = 0;
 for (const [key, list] of [...tiles].sort((a, b) => a[0] - b[0])) {
   list.sort((a, b) => a - b);
   const c = Object.fromEntries(["head", "nodes", "shared", "ends", "kind", "name", "len", "cell", "geom", "cams"].map((k) => [k, new Column()]));
-  const local = new Map(), localNames = new Map(), localCells = new Map();
+  const local = new Map(), localNames = new Map(), localCells = new Map(), tileCams = new Set();
   let pla = 0, pln = 0, pShared = 0, nShared = 0, prev = 0, pCell = 0;
   const node = (v) => {
     let i = local.get(v);
@@ -595,7 +671,7 @@ for (const [key, list] of [...tiles].sort((a, b) => a[0] - b[0])) {
   for (const e of list) {
     const w = eWay.a[e], a = node(eA.a[e]), b = node(eB.a[e]);
     c.ends.s(a - prev); c.ends.s(b - a); prev = b;
-    c.kind.u(wayClass.a[w]); c.kind.u(eFlags[e] & ~(OTHER_LEVEL | SIDEWALK));
+    c.kind.u(wayClass.a[w]); c.kind.u(eFlags[e]);
     c.name.u(wayName.a[w] < 0 ? 0 : intern(localNames, wayName.a[w]) + 1);
     c.len.u(Math.max(1, Math.round(eLen.a[e] * 10)));
     const cell = intern(localCells, latLngToCell(eLat[e] / 1e5, eLng[e] / 1e5, 9));
@@ -606,10 +682,10 @@ for (const [key, list] of [...tiles].sort((a, b) => a[0] - b[0])) {
     for (let i = s + 1; i < end; i++) { const p = wayRefs.a[i]; c.geom.s(nodeLat.a[p] - la); c.geom.s(nodeLng.a[p] - ln); la = nodeLat.a[p]; ln = nodeLng.a[p]; }
     const cams = eCams.get(e) ?? [];
     c.cams.u(cams.length);
-    for (const x of cams) c.cams.u(x);
+    for (const x of cams) { c.cams.u(x); tileCams.add(x); }
   }
   for (const x of [local.size, list.length, nShared]) c.head.u(x);
-  const text = Buffer.from(JSON.stringify([[...localNames.keys()].map((i) => names[i]), [...localCells.keys()]]));
+  const text = Buffer.from(JSON.stringify([[...localNames.keys()].map((i) => names[i]), [...localCells.keys()], packPoints((tileLamps.get(key) ?? []).map((i) => [lampsLat.a[i], lampsLng.a[i]])), [...tileCams].map((i) => [i, ...cameras[i]])]));
   const parts = [...Object.values(c).map((x) => x.bytes), text];
   const sizes = Buffer.alloc(4 * parts.length);
   parts.forEach((p, i) => sizes.writeUInt32LE(p.length, 4 * i));
@@ -622,7 +698,7 @@ for (const [key, list] of [...tiles].sort((a, b) => a[0] - b[0])) {
 closeSync(fd);
 writeFileSync(`${outDir}/rues.json`, JSON.stringify({
   version: 1,
-  attribution: "© les contributeurs d'OpenStreetMap (ODbL)",
+  attribution: "© les contributeurs d'OpenStreetMap (ODbL)" + (lampsFile ? " ; lampadaires : inventaires publics (Licence Ouverte)" : ""),
   license: "https://www.openstreetmap.org/copyright",
   osmDate: date,
   zone,
