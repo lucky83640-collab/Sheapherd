@@ -2,9 +2,9 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Shepherd</title>
-<meta name="claude:search" content="Site de présentation de Shepherd, une application mobile de marche en ville. On compare deux trajets de nuit sur une vraie carte de Marseille, on touche les zones pour lire leur niveau de vigilance, et on découvre l'espace SOS, les offres et les limites de l'app. Page claire, bleu iOS, carte avec lampadaires jaunes. Site vitrine, landing page, en français et en anglais.">
-<meta name="description" content="Shepherd aide à marcher en ville la nuit : des trajets par les rues éclairées et filmées, et le niveau de vigilance autour de toi, partout en France. En développement.">
+<title>Berger</title>
+<meta name="claude:search" content="Site de présentation de Berger, une application mobile de marche en ville. On compare deux trajets de nuit sur une vraie carte de Marseille, on touche les zones pour lire leur niveau de vigilance, et on découvre l'espace SOS, les offres et les limites de l'app. Page claire, bleu iOS, carte avec lampadaires jaunes. Site vitrine, landing page, en français sous le nom Berger, en anglais sous le nom Shepherd.">
+<meta name="description" content="Berger aide à marcher en ville la nuit : des trajets par les rues éclairées et filmées, et le niveau de vigilance autour de toi, partout en France. En développement.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="img/icone.png">
 <link rel="stylesheet" href="style.css">
@@ -12,7 +12,7 @@
 <body>
 <a class="skip" href="#contenu" data-t="skip">Aller au contenu</a>
 <header>
-  <a class="brand" href="#top"><img src="img/icone.png" alt="" width="36" height="36">Shepherd</a>
+  <a class="brand" href="#top"><img src="img/icone.png" alt="" width="36" height="36"><span data-t="name">Berger</span></a>
   <nav aria-label="Menu">
     <a href="#zones" data-t="n1">Zones</a>
     <a href="#trajets" data-t="n2">Trajets</a>
@@ -28,7 +28,7 @@
 <section class="hero" id="top">
   <div class="intro">
     <h1 data-t="h1">La nuit, rentre par les rues éclairées.</h1>
-    <p class="lead" data-t="lead">Shepherd compare les trajets à pied et privilégie les rues avec des lampadaires et des caméras. Tu vois aussi le niveau de vigilance autour de toi, partout en France.</p>
+    <p class="lead" data-t="lead">Berger compare les trajets à pied et privilégie les rues avec des lampadaires et des caméras. Tu vois aussi le niveau de vigilance autour de toi, partout en France.</p>
     <p class="status" data-t="status"><b>En développement.</b> L'app est testée sur iPhone et n'est pas encore sur l'App Store.</p>
     <a class="btn" href="#trajets" data-t="cta">Voir comment un trajet est choisi</a>
   </div>
@@ -70,7 +70,7 @@
   <div class="two">
     <div>
       <h2 data-t="t1">Une rue bien éclairée vaut bien une minute de plus</h2>
-      <p class="lead" data-t="t2">Le trajet le plus court n'est pas toujours celui que tu veux prendre à minuit. Shepherd en propose jusqu'à trois et te laisse choisir.</p>
+      <p class="lead" data-t="t2">Le trajet le plus court n'est pas toujours celui que tu veux prendre à minuit. Berger en propose jusqu'à trois et te laisse choisir.</p>
       <dl>
         <dt data-t="c1">Les lampadaires</dt><dd data-t="c1d">Ils comptent le plus la nuit, rue par rue. En plein jour, ils ne comptent pas. Une rue dont l'éclairage est inconnu n'est jamais présentée comme éclairée.</dd>
         <dt data-t="c2">Les caméras de voie publique</dt><dd data-t="c2d">L'app connaît leur emplacement, jamais leurs images.</dd>
@@ -99,7 +99,7 @@
         <a href="tel:112"><b>112</b><span data-t="u2">Urgences, partout en Europe</span></a>
         <a href="sms:114"><b>114</b><span data-t="u3">Par SMS, si tu ne peux pas parler</span></a>
       </div>
-      <p data-t="s3">Shepherd ne remplace pas les secours et ne garantit pas ta sécurité.</p>
+      <p data-t="s3">Berger ne remplace pas les secours et ne garantit pas ta sécurité.</p>
     </div>
     <figure><div class="sheet"><img src="img/sos.webp" width="588" height="1175" loading="lazy" alt="Espace SOS de l'app : appeler le 17, le 112, écrire au 114, puis l'abonnement Protection à 2 € par mois, bientôt disponible" data-alt="a2"></div></figure>
   </div>
@@ -139,6 +139,7 @@
   <h2 data-t="q0">Questions</h2>
   <div class="faq">
     <details open><summary data-t="q1">Quand pourrai-je l'installer ?</summary><p data-t="q1r">Il n'y a pas encore de date. L'app fonctionne sur un iPhone de test, et son serveur n'est pas encore en ligne pour le public.</p></details>
+    <details><summary data-t="q6">Et hors de France ?</summary><p data-t="q6r">Pour l'instant, les zones et les trajets couvrent seulement la France, outre-mer compris. D'autres pays sont prévus, sous le nom Shepherd, sans date pour le moment.</p></details>
     <details><summary data-t="q2">Que devient ma position ?</summary><p data-t="q2r">Le serveur reçoit la zone affichée, ton point de départ quand tu demandes un trajet, et ta position si tu t'en écartes, pour le recalculer. Il ne les enregistre pas. Une recherche d'adresse passe par le service de l'IGN. Un signalement envoie aussi ta position. Avec le widget, ta dernière position reste sur ton téléphone.</p></details>
     <details><summary data-t="q3">D'où viennent les données ?</summary><p data-t="q3r">Les statistiques viennent du ministère de l'Intérieur (SSMSI, 2023 à 2025), les commerces de Sirene, et les rues, caméras et lampadaires d'OpenStreetMap, complétés par des inventaires publics d'éclairage. Ces relevés sont incomplets : il manque des caméras et des lampadaires.</p></details>
     <details><summary data-t="q4">Pourquoi ma commune est-elle grise ?</summary><p data-t="q4r">Le ministère ne publie pas assez de chiffres pour environ 10 400 petites communes. L'app affiche alors « Pas de données » plutôt que de deviner.</p></details>
@@ -148,9 +149,9 @@
 </main>
 
 <footer class="band">
-  <p class="brand"><img src="img/icone.png" alt="" width="44" height="44">Shepherd</p>
+  <p class="brand"><img src="img/icone.png" alt="" width="44" height="44"><span data-t="name">Berger</span></p>
   <p data-t="e1"><b>En cas d'urgence : 17, 112, ou 114 par SMS.</b></p>
-  <p class="small" data-t="e2">Cartes de cette page : rues et caméras © les contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). Lampadaires : Ville de Marseille, inventaire 2023, et OpenStreetMap. Mer : IGN, BD TOPO. Statistiques : SSMSI. Établissements : Sirene. Trajets et niveaux calculés par Shepherd en décembre 2026.</p>
+  <p class="small" data-t="e2">Cartes de cette page : rues et caméras © les contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). Lampadaires : Ville de Marseille, inventaire 2023, et OpenStreetMap. Mer : IGN, BD TOPO. Statistiques : SSMSI. Établissements : Sirene. Trajets et niveaux calculés par Berger en décembre 2026.</p>
 </footer>
 <script src="carte.js"></script>
 <script src="site.js"></script>
