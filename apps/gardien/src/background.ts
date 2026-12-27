@@ -2,12 +2,13 @@ import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
 import { AppState } from "react-native";
 import { ApiError, guardianApi, isAssigned, type LatLng } from "./api";
+import { distanceMeters } from "./geo";
 import { session } from "./session";
 
 /**
  * Position envoyée quand l'app n'est pas à l'écran.
- * - Veille : disponible, sans alerte. Position arrondie, pour savoir qui est proche sans suivre chaque pas.
- * - Aide : retenu et en route. Position exacte, car la personne aidée voit le Gardien arriver.
+ * - Veille : disponible, sans alerte. Position précise, car on ne prévient que jusqu'à 300 m, mais envoyée peu souvent.
+ * - Aide : retenu et en route. Position envoyée souvent, car la personne aidée voit le Gardien arriver.
  * Rien ne tourne quand le Gardien n'est pas disponible.
  *
  * Ce fichier est chargé par index.ts, hors de tout composant : le téléphone peut réveiller l'app sans l'afficher.
@@ -15,24 +16,30 @@ import { session } from "./session";
 const WATCH = "gardien-veille";
 const HELP = "gardien-aide";
 
-/** Environ 250 m : le serveur n'a pas besoin de mieux pour choisir qui prévenir. */
-const GRID_DEGREES = 0.0025;
-const rounded = (p: LatLng): LatLng => ({
-  lat: Math.round(p.lat / GRID_DEGREES) * GRID_DEGREES,
-  lng: Math.round(p.lng / GRID_DEGREES) * GRID_DEGREES,
-});
+/** En veille, le téléphone fait le point chaque minute, mais n'envoie rien si le Gardien n'a pas bougé. */
+const WATCH_CHECK_MS = 60_000;
+const WATCH_MOVE_METERS = 40;
+/** Rappel sans déplacement : le serveur efface une position sans nouvelles depuis 30 minutes. */
+const WATCH_REMINDER_MS = 5 * 60_000;
+let sent: { position: LatLng; at: number } | null = null;
+
+const worthSending = (p: LatLng) =>
+  !sent || Date.now() - sent.at >= WATCH_REMINDER_MS || distanceMeters(sent.position, p) >= WATCH_MOVE_METERS;
 
 type Batch = TaskManager.TaskManagerTaskBody<{ locations: Location.LocationObject[] }>;
 
-const send = (prepare: (p: LatLng) => LatLng) => async ({ data, error }: Batch) => {
+const send = (always: boolean) => async ({ data, error }: Batch) => {
   // App à l'écran : useGuardian envoie déjà la position exacte.
   if (error || AppState.currentState === "active") return;
   const last = data.locations.at(-1);
   const token = await session.load();
   if (!last) return;
+  const position = { lat: last.coords.latitude, lng: last.coords.longitude };
+  if (!always && !worthSending(position)) return;
   if (!token) return setBackgroundTracking("arret");
   try {
-    const { alert } = await guardianApi(token).signal(prepare({ lat: last.coords.latitude, lng: last.coords.longitude }));
+    const { alert } = await guardianApi(token).signal(position, last.coords.accuracy);
+    sent = { position, at: Date.now() };
     await setBackgroundTracking(isAssigned(alert) ? "aide" : "veille");
   } catch (e) {
     // Sans réseau, le prochain déplacement réessaiera.
@@ -40,16 +47,21 @@ const send = (prepare: (p: LatLng) => LatLng) => async ({ data, error }: Batch) 
   }
 };
 
-TaskManager.defineTask(WATCH, send(rounded));
-TaskManager.defineTask(HELP, send((p) => p));
+TaskManager.defineTask(WATCH, send(false));
+TaskManager.defineTask(HELP, send(true));
 
 const OPTIONS: Record<string, Location.LocationTaskOptions> = {
   [WATCH]: {
-    accuracy: Location.Accuracy.Balanced,
-    distanceInterval: 250,
-    timeInterval: 5 * 60_000,
+    accuracy: Location.Accuracy.High,
+    timeInterval: WATCH_CHECK_MS,
+    deferredUpdatesInterval: WATCH_CHECK_MS,
     pausesUpdatesAutomatically: false,
-    showsBackgroundLocationIndicator: false,
+    showsBackgroundLocationIndicator: true,
+    // Android n'autorise une position régulière en arrière-plan qu'avec une notification permanente.
+    foregroundService: {
+      notificationTitle: "Disponible pour aider",
+      notificationBody: "Ta position sert à savoir si une alerte est proche. Mets-toi en pause pour l'arrêter.",
+    },
   },
   [HELP]: {
     accuracy: Location.Accuracy.High,

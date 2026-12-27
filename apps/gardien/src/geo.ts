@@ -31,3 +31,5 @@ export function remainingDistance(path: LatLng[], from: LatLng): number {
 
 export const formatDistance = (m: number) =>
   m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`;
+
+export const formatRadius = (m: number) => (m < 1000 ? `${m} m` : `${(m / 1000).toString().replace(".", ",")} km`);

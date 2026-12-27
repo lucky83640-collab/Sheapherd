@@ -2,17 +2,19 @@ import * as Location from "expo-location";
 import * as SecureStore from "expo-secure-store";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Vibration } from "react-native";
-import type { LatLng } from "../api";
-import { HelpError, helpApi, isActive, type HelpAlert, type SubscriptionState } from "./api";
+import { HelpError, helpApi, isActive, type Fix, type HelpAlert, type SubscriptionState } from "./api";
 import { situationOf } from "./situation";
 
 const TOKEN_KEY = "sheapherd.entraide.jeton";
 const POLL_MS = 3_000;
 
-const toLatLng = (l: Location.LocationObject): LatLng => ({ lat: l.coords.latitude, lng: l.coords.longitude });
+const toFix = (l: Location.LocationObject): Fix => ({
+  position: { lat: l.coords.latitude, lng: l.coords.longitude },
+  accuracy: l.coords.accuracy,
+});
 
 /** Position récente et précise ; le GPS a 8 s pour répondre, puis on se rabat sur la dernière position de moins d'une minute. */
-async function currentPosition(): Promise<LatLng> {
+async function currentPosition(): Promise<Fix> {
   const { status } = await Location.requestForegroundPermissionsAsync();
   if (status !== "granted") throw new Error("Autorise la position pour prévenir les Gardiens.");
   const precise = await Promise.race([
@@ -21,7 +23,7 @@ async function currentPosition(): Promise<LatLng> {
   ]);
   const found = precise ?? (await Location.getLastKnownPositionAsync({ maxAge: 60_000, requiredAccuracy: 100 }));
   if (!found) throw new Error("Ta position est introuvable.");
-  return toLatLng(found);
+  return toFix(found);
 }
 
 /**
@@ -30,6 +32,7 @@ async function currentPosition(): Promise<LatLng> {
  */
 export function useHelpAlert(visible: boolean) {
   const [open, setOpen] = useState<boolean | null>(null);
+  const [maxMeters, setMaxMeters] = useState(300);
   const [alert, setAlert] = useState<HelpAlert | null>(null);
   const [lost, setLost] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -39,7 +42,7 @@ export function useHelpAlert(visible: boolean) {
   const [now, setNow] = useState(Date.now());
   const lastAnswerAt = useRef(0);
   const token = useRef<string | null>(null);
-  const position = useRef<LatLng | null>(null);
+  const position = useRef<Fix | null>(null);
   /** Une réponse partie avant une action ne doit pas l'écraser. */
   const version = useRef(0);
   const hadGuardian = useRef(false);
@@ -65,7 +68,11 @@ export function useHelpAlert(visible: boolean) {
     if (!visible) return;
     let cancelled = false;
     helpApi.status().then(
-      (s) => !cancelled && setOpen(s.alerts === "test"),
+      (s) => {
+        if (cancelled) return;
+        setOpen(s.alerts === "test");
+        setMaxMeters(s.maxMeters);
+      },
       () => !cancelled && setOpen(false),
     );
     return () => {
@@ -121,7 +128,7 @@ export function useHelpAlert(visible: boolean) {
     let timer: ReturnType<typeof setTimeout>;
     let watcher: Location.LocationSubscription | null = null;
     Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 5 }, (l) => {
-      position.current = toLatLng(l);
+      position.current = toFix(l);
     }).then(
       (w) => (stopped ? w.remove() : (watcher = w)),
       () => undefined,
@@ -223,7 +230,8 @@ export function useHelpAlert(visible: boolean) {
     open,
     alert,
     situation: situationOf(alert, lastAnswerAt.current, now, lost),
-    position: position.current,
+    position: position.current?.position ?? null,
+    maxMeters,
     busy,
     error,
     blocked,

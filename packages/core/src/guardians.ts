@@ -18,17 +18,29 @@ export const GUARDIAN_SILENCE_MS = 5 * 60_000;
 /** Distance sous laquelle le Gardien est considéré sur place. */
 export const ON_SITE_METERS = 60;
 
-export const RADIUS_CHOICES = [400, 800, 1500, 3000] as const;
+/** Sans nouvelle position pendant ce délai, on ne sait plus si le Gardien est proche : elle est effacée. */
+export const POSITION_MAX_AGE_MS = 30 * 60_000;
 
-/** Une position plus ancienne ne permet plus de dire qu'un Gardien est proche : il n'est pas prévenu. */
-export const POSITION_MAX_AGE_MS = 12 * 60 * 60_000;
+/** Un GPS se trompe souvent de 10 à 50 m. Cette marge évite d'écarter un Gardien proche, sans élargir davantage. */
+export const GPS_MARGIN_MAX_METERS = 50;
 
-/** Sans réponse, l'alerte s'étend par étapes à des Gardiens plus éloignés. */
+/** true si le Gardien peut être dans le périmètre, compte tenu de la précision des deux positions (null : inconnue). */
+export function isWithinReach(distance: number, reach: number, accuracyA: number | null, accuracyB: number | null): boolean {
+  const margin = Math.hypot(accuracyA ?? GPS_MARGIN_MAX_METERS, accuracyB ?? GPS_MARGIN_MAX_METERS);
+  return distance - Math.min(margin, GPS_MARGIN_MAX_METERS) <= reach;
+}
+
+/**
+ * Sans réponse, l'alerte s'étend par étapes à des Gardiens plus éloignés. Jamais au-delà de 300 m
+ * (décision d'Antoine, 27 déc. 2026). Seul endroit à modifier : le serveur et l'app s'y adaptent.
+ */
 export const REACH_STEPS = [
-  { afterMs: 0, meters: 800 },
-  { afterMs: 45_000, meters: 1500 },
-  { afterMs: 120_000, meters: 3000 },
+  { afterMs: 0, meters: 200 },
+  { afterMs: 30_000, meters: 300 },
 ] as const;
+
+/** Distances maximales que chaque Gardien peut choisir. La plus grande est celle de départ. */
+export const RADIUS_CHOICES: readonly number[] = REACH_STEPS.map((step) => step.meters);
 
 /** Distance jusqu'à laquelle une alerte est proposée, selon le temps écoulé depuis son lancement. */
 export function reachMeters(elapsedMs: number): number {

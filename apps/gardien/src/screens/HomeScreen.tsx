@@ -9,7 +9,7 @@ import { Glass } from "../components/Glass";
 import { MapControl } from "../components/MapControl";
 import { UserLocationMarker } from "../components/UserLocationMarker";
 import { Button, openEmergency, text } from "../components/ui";
-import { formatDistance, nearestOnPath, remainingDistance } from "../geo";
+import { formatDistance, formatRadius, nearestOnPath, remainingDistance } from "../geo";
 import { WALK_M_PER_MIN, colors, radius } from "../theme";
 import { useClosedAppAlerts, type ClosedAppAlerts } from "../notifications";
 import { useGuardian } from "../useGuardian";
@@ -367,7 +367,7 @@ function Offer({ alert, busy, onAccept, onRefuse }: { alert: OfferedAlert; busy:
   }
   return (
     <>
-      <Text style={styles.sheetTitle}>À environ {alert.minutes} min à pied</Text>
+      <Text style={styles.sheetTitle}>À moins de {formatRadius(alert.withinMeters)} de toi</Text>
       <Text style={text.sub}>La position exacte n'est montrée qu'au Gardien retenu.</Text>
       <View style={styles.warning}>
         <Ionicons name="warning" size={20} color={colors.warning} />
@@ -457,8 +457,6 @@ function withinHours({ start, end }: Hours) {
   const h = new Date().getHours();
   return start === end || (start < end ? h >= start && h < end : h >= start || h < end);
 }
-
-const formatRadius = (m: number) => (m < 1000 ? `${m} m` : `${(m / 1000).toString().replace(".", ",")} km`);
 
 function ago(date: string) {
   const seconds = Math.max(0, Math.round((Date.now() - Date.parse(date)) / 1000));

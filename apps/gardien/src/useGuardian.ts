@@ -18,6 +18,8 @@ export function useGuardian(api: GuardianApi, profile: Profile, onSignedOut: () 
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const position = useRef<LatLng | null>(null);
+  const accuracy = useRef<number | null>(null);
+  accuracy.current = location.position?.accuracy ?? null;
   position.current = location.position && { lat: location.position.lat, lng: location.position.lng };
 
   /** Numéro d'ordre : une réponse partie avant une action du Gardien ne doit pas l'écraser. */
@@ -95,7 +97,7 @@ export function useGuardian(api: GuardianApi, profile: Profile, onSignedOut: () 
       const sentAt = version.current;
       if (position.current && AppState.currentState !== "background") {
         try {
-          const next = await api.signal(position.current);
+          const next = await api.signal(position.current, accuracy.current);
           if (!stopped && sentAt === version.current) apply(next);
           if (!stopped) setError(null);
         } catch (e) {

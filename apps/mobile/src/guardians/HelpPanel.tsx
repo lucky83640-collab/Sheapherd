@@ -36,7 +36,7 @@ export function HelpPanel({ help }: { help: HelpAlertControl }) {
     body = (
       <>
         <Text style={styles.text}>
-          Ta position est envoyée aux Gardiens qui essaient l'app près de toi. Il se peut que personne ne réponde.
+          Ta position approximative est envoyée aux Gardiens qui essaient l'app à moins de {help.maxMeters} m. Il se peut que personne ne réponde.
         </Text>
         <TextInput
           style={styles.input}
@@ -54,6 +54,17 @@ export function HelpPanel({ help }: { help: HelpAlertControl }) {
     body = (
       <>
         <State tone="neutral" waiting title="Personne n'a encore accepté" text="Ton alerte est partie. N'attends pas une réponse : en danger, appelle le 17." />
+        <Action title="Arrêter l'alerte" onPress={help.stop} busy={help.busy} />
+      </>
+    );
+  } else if (situation === "personne") {
+    body = (
+      <>
+        <State
+          tone="warning"
+          title={`Aucun Gardien ne répond à moins de ${help.maxMeters} m`}
+          text="Personne ne vient. En danger, appelle le 17 ou le 112. On cherche encore pendant quelques minutes."
+        />
         <Action title="Arrêter l'alerte" onPress={help.stop} busy={help.busy} />
       </>
     );
@@ -153,7 +164,7 @@ function Ended({ help }: { help: HelpAlertControl }) {
   return (
     <>
       {situation === "sans_reponse" ? (
-        <State tone="warning" title="Aucun Gardien n'a répondu" text="Personne ne vient. Si tu es en danger, appelle le 17. Cette alerte ne compte pas." />
+        <State tone="warning" title="Aucun Gardien n'a répondu" text="Personne ne vient. Si tu es en danger, appelle le 17 ou le 112. Cette alerte ne compte pas." />
       ) : situation === "arretee" ? (
         <State tone="neutral" title="Alerte arrêtée" text="Plus personne n'est en route." />
       ) : (

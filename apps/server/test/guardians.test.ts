@@ -41,18 +41,18 @@ async function newGuardian(firstName = "Karim") {
   await g.post("/moi/formation", { answers: { q1: 1, q2: 0, q3: 2 } });
   await g.post("/moi/charte", { version: "2026-12" });
   await g.put("/moi/disponibilite", { available: true });
-  return { ...g, id, at: async (m: number) => (await g.post("/moi/signal", { position: north(m) })).body };
+  return { ...g, id, at: async (m: number, accuracy = 5) => (await g.post("/moi/signal", { position: north(m), accuracy })).body };
 }
 
-/** Alerte prise en charge par un Gardien à 300 m. */
+/** Alerte prise en charge par un Gardien à 150 m. */
 async function retained() {
   const p = await newPerson();
   const g = await newGuardian();
   const alert = (await p.post("/alertes", { position: VICTIM })).body;
-  await g.at(300);
+  await g.at(150);
   await g.post(`/moi/alertes/${alert.id}/accepter`);
   wait(10_000);
-  expect((await g.at(300)).alert.phase).toBe("retenu");
+  expect((await g.at(150)).alert.phase).toBe("retenu");
   return { p, g, id: alert.id as string };
 }
 
@@ -97,8 +97,8 @@ describe("alerte", () => {
     const p = await newPerson();
     const [near, far] = [await newGuardian("Près"), await newGuardian("Loin")];
     const alert = (await p.post("/alertes", { position: VICTIM })).body;
-    const seen = await far.at(500);
-    await near.at(200);
+    const seen = await far.at(160);
+    await near.at(80);
     expect(seen.alert.phase).toBe("proposee");
     expect(seen.alert.zone.center).not.toEqual(VICTIM);
     expect(distanceMeters(seen.alert.zone.center, VICTIM)).toBeLessThan(150);
@@ -110,9 +110,9 @@ describe("alerte", () => {
     wait(4_000);
     expect((await near.post(`/moi/alertes/${alert.id}/accepter`)).body.alert.phase).toBe("attente");
     wait(6_000);
-    const chosen = (await near.at(200)).alert;
+    const chosen = (await near.at(80)).alert;
     expect(chosen).toMatchObject({ phase: "retenu", position: VICTIM, firstName: "Inès" });
-    expect((await far.at(500)).alert).toBeNull();
+    expect((await far.at(160)).alert).toBeNull();
     expect((await far.post(`/moi/alertes/${alert.id}/messages`, { text: "?" })).status).toBe(404);
     const view = (await p.get(`/alertes/${alert.id}`)).body;
     expect(view.guardian.firstName).toBe("Près");
@@ -122,16 +122,16 @@ describe("alerte", () => {
   it("n'alerte pas un Gardien trop loin, indisponible ou hors horaires", async () => {
     const p = await newPerson();
     const g = await newGuardian();
-    await p.post("/alertes", { position: VICTIM });
-    expect((await g.at(1200)).alert).toBeNull();
-    wait(60_000); // l'alerte s'étend, mais ce Gardien a choisi de ne pas aller plus loin
-    await g.put("/moi/disponibilite", { radiusMeters: 800 });
-    expect((await g.at(1200)).alert).toBeNull();
-    expect((await g.at(300)).alert).not.toBeNull();
+    await p.post("/alertes", { position: VICTIM, accuracy: 5 });
+    expect((await g.at(250)).alert).toBeNull();
+    wait(120_000); // l'alerte s'étend, mais ce Gardien a choisi de ne pas aller plus loin
+    await g.put("/moi/disponibilite", { radiusMeters: 200 });
+    expect((await g.at(250)).alert).toBeNull();
+    expect((await g.at(150)).alert).not.toBeNull();
     await g.put("/moi/disponibilite", { hours: { start: 18, end: 23 } }); // il est 13 h à Paris
-    expect((await g.at(300)).alert).toBeNull();
+    expect((await g.at(150)).alert).toBeNull();
     await g.put("/moi/disponibilite", { hours: { start: 0, end: 0 }, available: false });
-    expect((await g.at(300)).alert).toBeNull();
+    expect((await g.at(150)).alert).toBeNull();
     expect(service.guardians.get(g.id)!.position).toBeNull();
   });
 
@@ -139,11 +139,11 @@ describe("alerte", () => {
     const { p, g, id } = await retained();
     const other = await newGuardian("Autre");
     await g.post(`/moi/alertes/${id}/abandonner`);
-    expect((await g.at(300)).alert).toBeNull();
-    expect((await other.at(400)).alert.phase).toBe("proposee");
+    expect((await g.at(150)).alert).toBeNull();
+    expect((await other.at(160)).alert.phase).toBe("proposee");
     await other.post(`/moi/alertes/${id}/accepter`);
     wait(10_000);
-    expect((await other.at(400)).alert.phase).toBe("retenu");
+    expect((await other.at(160)).alert.phase).toBe("retenu");
     wait(5 * 60_000 + 1);
     expect((await p.get(`/alertes/${id}`)).body).toMatchObject({ status: "ouverte", guardian: null, codeWord: null });
   });
@@ -165,7 +165,7 @@ describe("ouverture des alertes", () => {
     service = new GuardianService({ demo: false, activeSubscribers: () => 0 });
     app = createApp(store, { guardians: service });
     const p = await newPerson();
-    expect((await request(app).get("/entraide/statut")).body).toEqual({ alerts: "ferme" });
+    expect((await request(app).get("/entraide/statut")).body).toEqual({ alerts: "ferme", maxMeters: 300 });
     expect((await p.post("/alertes", { position: VICTIM })).status).toBe(403);
     expect(service.alerts).toHaveLength(0);
   });
@@ -192,6 +192,24 @@ describe("limite d'alertes", () => {
     expect((await p.post("/alertes", { position: VICTIM })).body.reason).toBe("limite_mensuelle");
     time = Date.parse("2027-01-02T12:00:00Z");
     expect((await p.post("/alertes", { position: VICTIM })).status).toBe(201);
+  });
+
+  it("dit vite quand personne n'est assez proche ou ne répond", async () => {
+    const p = await newPerson();
+    const { id } = (await p.post("/alertes", { position: VICTIM })).body;
+    const noAnswer = async () => (await p.get(`/alertes/${id}`)).body.noAnswer;
+    wait(29_000);
+    expect(await noAnswer()).toBe(false);
+    wait(1_000);
+    expect(await noAnswer()).toBe(true); // aucun Gardien à moins de 300 m
+    const g = await newGuardian();
+    await g.at(100);
+    expect(await noAnswer()).toBe(false); // quelqu'un vient d'être prévenu
+    wait(60_000);
+    expect(await noAnswer()).toBe(true);
+    await g.at(100);
+    await g.post(`/moi/alertes/${id}/accepter`);
+    expect(await noAnswer()).toBe(false);
   });
 
   it("ne compte pas une alerte restée sans Gardien", async () => {
@@ -310,25 +328,24 @@ describe("notifications", () => {
 
   it("prévient les plus proches, puis de plus loin si personne ne répond, une seule fois chacun", async () => {
     const p = await newPerson();
-    await withPush(1, 300);
-    await withPush(2, 1200);
-    const far = await withPush(3, 2500);
-    await far.put("/moi/disponibilite", { radiusMeters: 3000 });
-    await withPush(4, 2500); // rayon par défaut : 1,5 km
-    await p.post("/alertes", { position: VICTIM });
+    await withPush(1, 150);
+    await withPush(2, 260);
+    const near = await withPush(3, 260);
+    await near.put("/moi/disponibilite", { radiusMeters: 200 });
+    await withPush(4, 370);
+    await p.post("/alertes", { position: VICTIM, accuracy: 5 });
     await service.sendPushes();
     expect(sent[0]).toMatchObject({ token: TOKEN(1), title: "TEST · Quelqu'un a besoin d'aide", urgent: true });
     expect(JSON.stringify(sent)).not.toMatch(/Inès|43\.|5\.3/);
     sent = [];
-    expect(await pass(44_000)).toEqual([]);
+    expect(await pass(29_000)).toEqual([]);
     expect(await pass(1_000)).toEqual(["2 TEST · Quelqu'un a besoin d'aide"]);
-    expect(await pass(75_000)).toEqual(["3 TEST · Quelqu'un a besoin d'aide"]);
     expect(await pass(60_000)).toEqual([]);
   });
 
   it("dit qui est retenu, qui ne l'est pas, et quand c'est terminé", async () => {
     const p = await newPerson();
-    const [a, b] = [await withPush(1, 300), await withPush(2, 500)];
+    const [a, b] = [await withPush(1, 150), await withPush(2, 160)];
     const { id } = (await p.post("/alertes", { position: VICTIM })).body;
     await pass();
     await b.post(`/moi/alertes/${id}/accepter`);
@@ -344,7 +361,7 @@ describe("notifications", () => {
 
   it("relance les autres quand le Gardien retenu renonce", async () => {
     const p = await newPerson();
-    const [a] = [await withPush(1, 300), await withPush(2, 500)];
+    const [a] = [await withPush(1, 150), await withPush(2, 160)];
     const { id } = (await p.post("/alertes", { position: VICTIM })).body;
     await pass();
     await a.post(`/moi/alertes/${id}/accepter`);
@@ -353,11 +370,42 @@ describe("notifications", () => {
     expect(await pass()).toEqual(["2 TEST · Quelqu'un a besoin d'aide"]);
   });
 
+  it("n'écarte pas un Gardien proche à cause d'un GPS imprécis, et le prévient s'il se rapproche", async () => {
+    const p = await newPerson();
+    const g = await withPush(1, 320);
+    await p.post("/alertes", { position: VICTIM, accuracy: 5 });
+    expect(await pass(30_000)).toEqual([]);
+    await g.at(270);
+    expect(await pass()).toEqual(["1 TEST · Quelqu'un a besoin d'aide"]);
+    const blurred = await withPush(2, 330);
+    await blurred.at(330, 5);
+    await blurred.at(372, 5);
+    await blurred.at(330, 45);
+    expect(await pass()).toEqual(["2 TEST · Quelqu'un a besoin d'aide"]);
+  });
+
+  it("n'aide pas à retrouver la personne en essayant beaucoup de positions", async () => {
+    const p = await newPerson();
+    const g = await newGuardian();
+    await p.post("/alertes", { position: VICTIM, accuracy: 5 });
+    for (let i = 0; i < 20; i++) await g.at(2_000 - i * 50); // loin de la zone : rien à apprendre, donc pas compté
+    for (let i = 0; i < 12; i++) expect((await g.at(i % 2 ? 400 : 460)).alert).toBeNull();
+    expect((await g.at(100)).alert).toBeNull();
+  });
+
+  it("prévient le Gardien que sa position manque, et l'efface", async () => {
+    const g = await withPush(1, 150);
+    expect(await pass(30 * 60_000)).toEqual([]);
+    expect(await pass(1_000)).toEqual(["1 TEST · Tu ne reçois plus les alertes"]);
+    expect(service.guardians.get(g.id)!.position).toBeNull();
+    expect(await pass(60_000)).toEqual([]);
+  });
+
   it("ne prévient ni un Gardien indisponible, ni une position trop vieille, ni une alerte déjà arrêtée", async () => {
-    const [off] = [await withPush(1, 300), await withPush(2, 300)];
+    const [off] = [await withPush(1, 150), await withPush(2, 150)];
     await off.put("/moi/disponibilite", { available: false });
-    wait(13 * 3_600_000);
-    const fresh = await withPush(3, 300);
+    expect(await pass(3_600_000)).toEqual(["2 TEST · Tu ne reçois plus les alertes"]);
+    const fresh = await withPush(3, 150);
     const p = await newPerson();
     const { id } = (await p.post("/alertes", { position: VICTIM })).body;
     await p.post(`/alertes/${id}/arreter`);
@@ -376,7 +424,7 @@ describe("notifications", () => {
   });
 
   it("réessaie après une panne, et oublie un téléphone qui n'existe plus", async () => {
-    const g = await withPush(1, 300);
+    const g = await withPush(1, 150);
     const p = await newPerson();
     answer = "a_reessayer";
     await p.post("/alertes", { position: VICTIM });
@@ -388,7 +436,7 @@ describe("notifications", () => {
   });
 
   it("n'attache un téléphone qu'au dernier compte connecté, et refuse un jeton mal formé", async () => {
-    const first = await withPush(1, 300);
+    const first = await withPush(1, 150);
     const second = await newGuardian();
     await second.put("/moi/notifications", { token: TOKEN(1) });
     expect((await first.get("/moi")).body.notifications).toBe(false);

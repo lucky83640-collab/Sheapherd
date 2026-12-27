@@ -6,12 +6,20 @@ export interface HelpAlert {
   id: string;
   status: HelpStatus;
   createdAt: string;
+  /** Le périmètre est au maximum et personne n'a accepté. */
+  noAnswer: boolean;
   /** Présent seulement si un Gardien a accepté et a été retenu. */
   guardian: { firstName: string; position: LatLng | null; silentForMs: number; arrived: boolean } | null;
   codeWord: string | null;
   messages: { from: "gardien" | "personne"; text: string; at: string }[];
   helped: { confirmed: boolean | null } | null;
   complaintRequired: boolean;
+}
+
+/** Position et précision du GPS, en mètres. */
+export interface Fix {
+  position: LatLng;
+  accuracy: number | null;
 }
 
 export type RefusalReason = "abonnement_requis" | "plainte_requise" | "limite_mensuelle";
@@ -60,17 +68,17 @@ async function call<T>(path: string, token?: string, method = "GET", body?: obje
 }
 
 export const helpApi = {
-  status: () => call<{ alerts: "ferme" | "test" }>("/statut"),
+  status: () => call<{ alerts: "ferme" | "test"; maxMeters: number }>("/statut"),
   register: (firstName: string) => call<{ token: string }>("/personnes", undefined, "POST", { firstName }),
   latest: (token: string) => call<{ alert: HelpAlert | null }>("/alertes/derniere", token).then((r) => r.alert),
   /** Sans risque de doublon : le serveur renvoie l'alerte déjà en cours s'il y en a une. */
-  create: (token: string, position: LatLng, firstName?: string) => call<HelpAlert>("/alertes", token, "POST", { position, firstName }),
+  create: (token: string, here: Fix, firstName?: string) => call<HelpAlert>("/alertes", token, "POST", { ...here, firstName }),
   subscription: (token: string) => call<SubscriptionState>("/abonnement", token),
   /** Abonnement d'essai, sans paiement. */
   subscribeTest: (token: string) => call<SubscriptionState>("/abonnement", token, "POST", { provider: "test" }),
   unsubscribe: (token: string) => call<SubscriptionState>("/abonnement", token, "DELETE"),
   removeAccount: (token: string) => call<void>("/compte", token, "DELETE"),
-  move: (token: string, id: string, position: LatLng) => call<HelpAlert>(`/alertes/${id}/position`, token, "PUT", { position }),
+  move: (token: string, id: string, here: Fix) => call<HelpAlert>(`/alertes/${id}/position`, token, "PUT", here),
   stop: (token: string, id: string) => call<HelpAlert>(`/alertes/${id}/arreter`, token, "POST", {}),
   message: (token: string, id: string, text: string) => call<HelpAlert>(`/alertes/${id}/messages`, token, "POST", { text }),
   confirm: (token: string, id: string, helped: boolean) => call<HelpAlert>(`/alertes/${id}/confirmer`, token, "POST", { helped }),

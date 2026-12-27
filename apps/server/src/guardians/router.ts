@@ -1,20 +1,20 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { z } from "zod";
-import { RADIUS_CHOICES } from "@sheapherd/core";
+import { RADIUS_CHOICES, REACH_STEPS } from "@sheapherd/core";
 import { isExpoToken } from "./push.js";
 import { GuardianService, HttpError } from "./service.js";
 import { CHARTER, CHARTER_VERSION, LESSONS, passesTraining, publicQuestions } from "./training.js";
 
 const position = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
 const firstName = z.string().trim().min(1).max(40);
-const withPosition = z.object({ position });
+const withPosition = z.object({ position, accuracy: z.number().min(0).nullish().transform((n) => n ?? null) });
 const message = z.object({ text: z.string().trim().min(1).max(500) });
 const hour = z.number().int().min(0).max(23);
 
 const availability = z.object({
   available: z.boolean().optional(),
-  radiusMeters: z.number().refine((n) => (RADIUS_CHOICES as readonly number[]).includes(n), "distance invalide").optional(),
+  radiusMeters: z.number().refine((n) => RADIUS_CHOICES.includes(n), "distance invalide").optional(),
   hours: z.object({ start: hour, end: hour }).optional(),
 });
 
@@ -77,7 +77,7 @@ export function guardiansRouter(service: GuardianService, moderationToken?: stri
   });
 
   /** Dit à l'app principale si l'alerte est proposée, et sous quelle forme. */
-  r.get("/statut", (_req, res) => res.json({ alerts: service.acceptsAlerts ? "test" : "ferme" }));
+  r.get("/statut", (_req, res) => res.json({ alerts: service.acceptsAlerts ? "test" : "ferme", maxMeters: REACH_STEPS[REACH_STEPS.length - 1].meters }));
 
   // ---- Personne aidée ----
   r.post("/personnes", (req, res) => {
@@ -99,7 +99,7 @@ export function guardiansRouter(service: GuardianService, moderationToken?: stri
     const body = parse(withPosition.extend({ firstName: firstName.optional() }), req.body);
     // Le prénom se donne au moment de l'alerte, alors que le compte peut dater de l'abonnement.
     if (body.firstName) service.renamePerson(id, body.firstName);
-    res.status(201).json(service.personView(service.createAlert(id, body.position)));
+    res.status(201).json(service.personView(service.createAlert(id, body.position, body.accuracy)));
   });
   r.get("/alertes/derniere", (req, res) => {
     const alert = service.latestAlert(person(req));
@@ -108,7 +108,8 @@ export function guardiansRouter(service: GuardianService, moderationToken?: stri
   r.get("/alertes/:id", (req, res) => res.json(service.personView(personAlert(req))));
   r.put("/alertes/:id/position", (req, res) => {
     const alert = personAlert(req);
-    service.movePerson(alert, parse(withPosition, req.body).position);
+    const { position, accuracy } = parse(withPosition, req.body);
+    service.movePerson(alert, position, accuracy);
     res.json(service.personView(alert));
   });
   r.post("/alertes/:id/arreter", (req, res) => {
@@ -173,7 +174,8 @@ export function guardiansRouter(service: GuardianService, moderationToken?: stri
   });
   r.post("/moi/signal", (req, res) => {
     const g = me(req);
-    res.json(service.heartbeat(g, parse(withPosition, req.body).position));
+    const { position, accuracy } = parse(withPosition, req.body);
+    res.json(service.heartbeat(g, position, accuracy));
   });
   /** Au démarrage de l'app, sans envoyer de position. */
   r.get("/moi/etat", (req, res) => {

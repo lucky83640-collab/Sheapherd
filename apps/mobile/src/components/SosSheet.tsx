@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api, type Plan } from "../api";
+import { isActive } from "../guardians/api";
 import { HelpPanel } from "../guardians/HelpPanel";
 import { useHelpAlert, type HelpAlertControl } from "../guardians/useHelpAlert";
 import { colors, radius } from "../theme";
@@ -177,11 +178,13 @@ function TestSubscription({ help }: { help: HelpAlertControl }) {
       </Pressable>
     );
   }
-  const alert = s.alert.allowed
-    ? "Ton alerte du mois est disponible."
-    : s.alert.reason === "plainte_requise"
-      ? "Indique ta plainte pour pouvoir lancer une autre alerte."
-      : "Ton alerte du mois est utilisée. La prochaine arrive le 1er du mois.";
+  const alert = isActive(help.alert)
+    ? "Une alerte est en cours."
+    : s.alert.allowed
+      ? "Ton alerte du mois est disponible."
+      : s.alert.reason === "plainte_requise"
+        ? "Indique ta plainte pour pouvoir lancer une autre alerte."
+        : "Ton alerte du mois est utilisée. La prochaine arrive le 1er du mois.";
   return (
     <View style={styles.active}>
       <Text style={styles.activeTitle}>Abonnement de test actif</Text>

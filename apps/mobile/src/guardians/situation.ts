@@ -10,6 +10,7 @@ export type Situation =
   | "inconnue" // plus de réponse du serveur : on ne sait pas si quelqu'un vient
   | "perdue" // le serveur ne connaît plus l'alerte
   | "recherche" // envoyée, personne n'a accepté
+  | "personne" // périmètre au maximum, toujours personne
   | "en_route"
   | "silencieux" // accepté, mais plus de nouvelles
   | "sur_place"
@@ -28,7 +29,7 @@ export function situationOf(alert: HelpAlert | null, lastAnswerAt: number, now: 
   if (alert.status === "expiree") return "sans_reponse";
   if (alert.status === "annulee") return "arretee";
   if (now - lastAnswerAt > STALE_MS) return "inconnue";
-  if (alert.status !== "prise_en_charge" || !alert.guardian) return "recherche";
+  if (alert.status !== "prise_en_charge" || !alert.guardian) return alert.noAnswer ? "personne" : "recherche";
   // Durée mesurée par le serveur, puis vieillie ici : l'heure réglée sur le téléphone n'intervient pas.
   if (alert.guardian.silentForMs + (now - lastAnswerAt) > SILENT_MS) return "silencieux";
   return alert.guardian.arrived ? "sur_place" : "en_route";

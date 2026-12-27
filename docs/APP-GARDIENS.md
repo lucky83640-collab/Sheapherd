@@ -21,9 +21,9 @@ et « Simuler mon arrivée ». Ne jamais activer ce mode sur un serveur public :
 ## Parcours
 
 1. **Inscription** : prénom, identité, formation (5 leçons, 3 questions), charte.
-2. **Disponible** : app ouverte, la position part toutes les 5 s. App fermée, une position arrondie à environ 250 m part
-   quand le Gardien se déplace. En pause, rien n'est envoyé.
-3. **Alerte reçue** : zone approximative de 150 m de rayon et temps de marche estimé.
+2. **Disponible** : app ouverte, la position part toutes les 5 s. App fermée, elle part
+   au plus une fois par minute s'il a bougé de 40 m, sinon toutes les 5 min. En pause, rien n'est envoyé.
+3. **Alerte reçue** : zone approximative de 150 m de rayon.
 4. **Retenu** : 10 s après la première réponse, le serveur retient le Gardien volontaire le plus proche. Lui seul reçoit
    la position exacte, le prénom et le **mot commun**, affiché aussi chez la personne aidée.
 5. **Sur place** (moins de 60 m) : appel au 17, gestes, vidéo, témoin.
@@ -37,8 +37,10 @@ et « Simuler mon arrivée ». Ne jamais activer ce mode sur un serveur public :
 - Seules comptent les alertes pour lesquelles un Gardien a été retenu : une alerte sans réponse n'est pas perdue.
 - Le 17, le 112 et le 114 ne passent jamais par ces règles.
 - Un Gardien qui renonce, ou qui ne donne plus signe pendant 5 min en route, est remplacé.
-- L'alerte part des Gardiens à moins de 800 m, puis s'étend à 1,5 km après 45 s et à 3 km après 2 min, sans dépasser
-  la distance choisie par chacun (1,5 km au départ).
+- L'alerte part des Gardiens à moins de 200 m, puis à moins de 300 m après 30 s, jamais plus loin. Chaque Gardien
+  peut se limiter à 200 m. Ces distances se changent à un seul endroit : `REACH_STEPS`.
+- La distance se mesure entre les deux vraies positions, avec une marge égale à l'imprécision du GPS, 50 m au plus.
+- Si personne n'est à portée, ou si personne n'accepte dans la minute, la personne le lit et est renvoyée au 17 et au 112.
 - Une alerte sans volontaire se ferme après 15 min.
 
 Code : `packages/core/src/guardians.ts` (règles), `apps/server/src/guardians/` (API `/entraide`).
@@ -63,8 +65,12 @@ Pour les activer :
 
 Essai avec un seul téléphone, en démonstration : « Dans 15 s, app fermée », puis verrouiller le téléphone.
 
-Limites : si le Gardien ferme complètement l'app en la balayant, un iPhone n'envoie plus sa position. Il reste prévenu
-d'après la dernière, pendant 12 h. Une notification peut aussi arriver en retard ou jamais : ce n'est pas une garantie.
+Limites : si le Gardien ferme complètement l'app en la balayant, elle n'envoie plus sa position. Après 30 min, le serveur
+l'efface et lui dit de rouvrir l'app. Une notification peut aussi arriver en retard ou jamais : ce n'est pas une garantie.
+
+**Vie privée** : à 300 m, une position arrondie ne suffit pas. Le Gardien l'accepte avant (texte dans l'app, puis autorisation
+« Toujours »). Le serveur garde seulement la dernière position, sans historique, et l'efface à la pause ou après 30 min.
+**Batterie** : le GPS reste actif tant que le Gardien est disponible. L'effet réel reste à mesurer sur un téléphone.
 
 ## Enregistrement
 
@@ -91,14 +97,16 @@ L'écran n'annonce un Gardien que si le serveur a répondu depuis moins de 20 s,
 a donné des nouvelles depuis moins de 60 s. Sinon il dit que personne n'a accepté, ou qu'on ne sait pas, et renvoie
 au 17. Règles et tests : `situation.ts`, `test/situation.test.ts`.
 
-Pour essayer : le serveur en démonstration, Shepherd sur un téléphone, l'app des Gardiens sur un autre, à moins de 800 m.
+Pour essayer : le serveur en démonstration, Shepherd sur un téléphone, l'app des Gardiens sur un autre, à moins de 200 m.
 Dans Shepherd, activer d'abord l'abonnement de test, dans l'espace SOS.
 « Recommencer le test à zéro » lève la limite d'une alerte par mois, pour les essais seulement.
 
 ## Protection des personnes
 
-- Distances et temps montrés avant la sélection sont calculés depuis la zone approximative, tirée une seule fois :
-  répondre depuis plusieurs endroits ne permet pas de retrouver la position exacte.
+- Avant la sélection, le Gardien ne voit que la zone approximative, tirée une seule fois.
+- Le contrôle de distance utilise la vraie position. Pour qu'on ne puisse pas la retrouver en essayant beaucoup d'endroits,
+  un Gardien écarté n'est contrôlé à nouveau que s'il a bougé de 40 m, 12 fois au plus par alerte
+  à moins de 600 m de la zone.
 - La position exacte, la zone approximative et les messages sont effacés dès la fin de l'alerte.
 - La vidéo reste sur le téléphone. Le serveur reçoit son empreinte SHA-256 et la date : cela permet de vérifier plus tard
   qu'elle n'a pas été modifiée.

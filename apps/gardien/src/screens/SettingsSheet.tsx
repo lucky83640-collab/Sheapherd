@@ -4,15 +4,10 @@ import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "re
 import type { GuardianApi, Hours, Profile } from "../api";
 import type { ClosedAppAlerts, useClosedAppAlerts } from "../notifications";
 import { Button, Group, Row, Title, page, text } from "../components/ui";
+import { formatRadius } from "../geo";
 import { colors } from "../theme";
 import { CharterSheet, TrainingSheet } from "./TrainingSheets";
 
-const RADII = [
-  { value: 400, label: "400 m" },
-  { value: 800, label: "800 m" },
-  { value: 1500, label: "1,5 km" },
-  { value: 3000, label: "3 km" },
-];
 const HOURS: { value: Hours; label: string }[] = [
   { value: { start: 0, end: 0 }, label: "Toute la journée" },
   { value: { start: 8, end: 20 }, label: "8 h à 20 h" },
@@ -98,8 +93,8 @@ export function SettingsSheet({
         <Choice
           icon="walk"
           color={colors.success}
-          title="Distance"
-          options={RADII}
+          title="Distance maximale"
+          options={profile.radiusChoices.map((value) => ({ value, label: formatRadius(value) }))}
           selected={(v) => v === profile.radiusMeters}
           onSelect={(radiusMeters) => update({ radiusMeters })}
         />
@@ -121,8 +116,9 @@ export function SettingsSheet({
         Une alerte part d'abord des Gardiens les plus proches, puis s'étend jusqu'à la distance que tu as choisie.
       </Text>
       <Text style={text.small}>
-        Ta position ne sert que lorsque tu es disponible ou en train d'aider. App fermée, elle est arrondie à environ 250 m tant que tu n'aides
-        personne. La personne aidée la voit seulement si tu es retenu.
+        Ta position précise est envoyée seulement quand tu es disponible ou en train d'aider, même app fermée si tu l'as autorisé. Le serveur garde
+        la dernière, 30 minutes au plus, et l'efface dès que tu te mets en pause. La personne aidée la voit seulement si tu es retenu. Pour
+        économiser la batterie, mets-toi en pause quand tu ne peux pas aider.
       </Text>
       <Button title="Ne plus être Gardien" kind="plainDanger" onPress={leave} />
     </ScrollView>

@@ -29,6 +29,8 @@ export interface Profile {
   charterVersion: string | null;
   available: boolean;
   radiusMeters: number;
+  /** Distances maximales proposées par le serveur. */
+  radiusChoices: number[];
   hours: Hours;
   /** Le serveur peut envoyer des notifications à ce téléphone. */
   notifications: boolean;
@@ -54,7 +56,8 @@ export interface OfferedAlert {
   phase: "proposee" | "attente";
   createdAt: string;
   zone: { center: LatLng; radiusMeters: number };
-  minutes: number;
+  /** Périmètre de l'alerte : la distance réelle n'est pas donnée avant d'être retenu. */
+  withinMeters: number;
 }
 
 export interface AssignedAlert {
@@ -162,7 +165,7 @@ export function guardianApi(token: string) {
     availability: (change: Partial<Pick<Profile, "available" | "radiusMeters" | "hours">>) =>
       call<Profile>("/entraide/moi/disponibilite", token, "PUT", change),
     pushToken: (pushToken: string | null) => call<Profile>("/entraide/moi/notifications", token, "PUT", { token: pushToken }),
-    signal: (position: LatLng) => post<GuardianState>("/signal", { position }),
+    signal: (position: LatLng, accuracy: number | null) => post<GuardianState>("/signal", { position, accuracy }),
     state: () => get<GuardianState>("/etat"),
     helps: () => get<Help[]>("/aides"),
     accept: (id: string) => alert(id, "accepter"),
