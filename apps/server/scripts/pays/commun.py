@@ -97,6 +97,20 @@ def keep_near(activity, facts, rings=2):
     return {c: a for c, a in activity.items() if c in near}
 
 
+def assign(activity, polygons, codes, max_degrees=0.05):
+    """
+    Zone de chaque cellule : le contour le plus proche de son centre. Un lieu à plus d'environ 5 km de tout contour est
+    mal placé (en mer, à l'étranger) : écarté. Renvoie (activity filtrée, area_of).
+    """
+    from shapely import STRtree
+    from shapely.geometry import Point
+
+    cells = list(activity)
+    points = [Point(*reversed(h3.cell_to_latlng(c))) for c in cells]
+    area_of = {c: codes[i] for c, p, i in zip(cells, points, STRtree(polygons).nearest(points)) if polygons[i].distance(p) < max_degrees}
+    return {c: a for c, a in activity.items() if c in area_of}, area_of
+
+
 def level(value):
     return -1 if value is None else 4 if value >= 2.2 else 3 if value >= 1.7 else 2 if value >= 1.3 else 1 if value >= 1 else 0
 

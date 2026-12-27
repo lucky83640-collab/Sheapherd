@@ -73,7 +73,33 @@ Les commerces et bars viennent du thème « places » d'Overture Maps (CDLA-Perm
   polices comme une approbation. Chicago et New York ne nomment pas de licence type, seulement des conditions
   d'utilisation : **à faire relire avant un lancement commercial**.
 
+### Espagne (ES), Norvège (NO), Finlande (FI), Irlande (IE)
+
+Aucun de ces pays ne publie plus fin que la commune ou le district : **à l'intérieur, les différences sont une estimation**
+d'après le type de lieu, comme en France. La nuit est une hypothèse.
+
+| Pays | Faits | Découpage | Licence |
+|---|---|---|---|
+| Espagne | ministère de l'Intérieur, 2023-2025 : vols avec violence, blessures volontaires, vols simples | 427 communes de plus de 20 000 habitants ; ailleurs, un seul chiffre pour le reste de chaque province | réutilisation commerciale permise, source et date à citer ; population et contours INE : CC BY 4.0 |
+| Norvège | SSB, 2024-2025 : violences, vols | 357 communes, dont 43 petites sans chiffres publiés (gris) | CC BY 4.0 |
+| Finlande | Tilastokeskus, 2023-2025 : vols avec violence, agressions, vols à la personne | 308 communes | CC BY 4.0 |
+| Irlande | CSO, 2023-2025 : vols avec violence, agressions avec blessure, vols à la personne | 21 zones : divisions de police réunies par comté | CC BY 4.0 |
+
+- **Une grande ville n'a qu'un chiffre** (Madrid, Barcelone, Oslo, Helsinki) : la carte ne distingue pas ses quartiers réels.
+- Irlande : les contours des divisions de police ne sont pas publiés. Les six de Dublin et les trois de Cork sont réunies.
+- Communes touristiques (Baléares, Canaries, Costa Blanca) : les faits sont rapportés aux seuls habitants, leur indice
+  est donc surestimé.
+- Norvège : les vols comprennent tous les vols de biens, la table par commune ne sépare pas les vols à la personne.
+
 ## Pays écartés pour l'instant
+
+- **Allemagne** (BKA, par Kreis, dl-de/by-2-0), **Danemark** (Danmarks Statistik, par commune, CC BY 4.0) : bonnes sources,
+  mais leurs sites coupent la connexion du script. Il faut fournir les fichiers à la main.
+- **Suède** (Brå, par commune, réutilisation libre) : le certificat du site est mal installé, le script refuse de s'y connecter.
+- **Belgique** : la police fédérale interdit de réutiliser son contenu sans accord écrit préalable.
+- **Suisse** : seuls les cambriolages du canton de Zurich ont été trouvés par commune.
+- **Afrique du Sud** (par commissariat) : téléchargement réservé aux comptes inscrits. **Nouvelle-Zélande** : rapports
+  interactifs, sans fichier trouvé. **Rio de Janeiro** : les contours des secteurs de police n'ont pas de licence indiquée.
 
 - **Mexico, Victoria (Australie)** : les données existent, mais les portails refusent les connexions du script.
 - **Nouvelle-Galles du Sud (Australie)** : chiffres par quartier disponibles (BOCSAR, CC BY) ; il manque les contours et la
@@ -94,6 +120,12 @@ python3 apps/server/scripts/pays/pays_bas.py <dossier>/lieux-NL.parquet
 python3 apps/server/scripts/pays/lieux.py <dossier> US 40.45 -74.3 40.95 -73.65 41.6 -87.95 42.05 -87.5
 python3 apps/server/scripts/pays/lieux.py <dossier> CA 43.55 -79.65 43.87 -79.1
 python3 apps/server/scripts/pays/amerique_nord.py <dossier>
+
+python3 apps/server/scripts/pays/lieux.py <dossier> ES 35.1 -9.4 43.9 4.5 27.5 -18.3 29.5 -13.3
+python3 apps/server/scripts/pays/lieux.py <dossier> NO 57.8 4 71.3 31.5
+python3 apps/server/scripts/pays/lieux.py <dossier> FI 59.6 19 70.2 31.7
+python3 apps/server/scripts/pays/lieux.py <dossier> IE 51.3 -10.8 55.5 -5.9
+python3 apps/server/scripts/pays/europe.py <dossier>
 ```
 
 Ajouter un pays : un script qui prépare `facts`, `area_of` et `areas`, puis appelle `commun.write`. Le serveur prend tout

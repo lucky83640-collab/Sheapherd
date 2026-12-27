@@ -154,6 +154,11 @@ describe("Vigilance", () => {
     ["New York", 40.758, -73.9855, "Manhattan", /NYPD/],
     ["Chicago", 41.8837, -87.6289, "Chicago", /Chicago Police/],
     ["Toronto", 43.6561, -79.3802, null, /Open Government Licence – Ontario/],
+    ["Barcelone", 41.3825, 2.1769, "Barcelona", /Portal Estadístico de Criminalidad/],
+    ["Las Palmas", 28.1235, -15.4363, "Las Palmas de Gran Canaria", /Instituto Nacional de Estadística/],
+    ["Oslo", 59.9127, 10.7461, "Oslo", /Statistisk sentralbyrå/],
+    ["Helsinki", 60.1699, 24.9384, "Helsinki", /Tilastokeskus/],
+    ["Dublin", 53.3478, -6.2597, "Dublin", /Central Statistics Office/],
   ])("couvre %s", async (_name, lat, lng, area, source) => {
     const res = await request(app).get("/vigilance").query(around(lat, lng));
     const cells = res.body.cells as Cell[];
