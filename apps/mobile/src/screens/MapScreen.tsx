@@ -463,7 +463,7 @@ export function MapScreen() {
                   </View>
                 )}
                 {showVigilance && !loading && !error && vigilance && cells.length === 0 && (
-                  <Text style={styles.legendHint}>Pas de zones ici : Sheapherd couvre la France</Text>
+                  <Text style={styles.legendHint}>Pas de zones ici : Shepherd couvre la France</Text>
                 )}
                 {(loading || routing) && <ActivityIndicator size="small" color={colors.primary} />}
               </View>

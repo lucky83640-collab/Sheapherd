@@ -53,7 +53,7 @@ export function WidgetSettings() {
       <View style={styles.card}>
         <Text style={styles.cardTitle}>L'ajouter</Text>
         <Text style={styles.text}>
-          Écran d'accueil : appui long sur un espace vide, « Modifier », « Ajouter un widget », puis Sheapherd.
+          Écran d'accueil : appui long sur un espace vide, « Modifier », « Ajouter un widget », puis Shepherd.
         </Text>
         <Text style={styles.text}>
           Écran verrouillé : appui long sur l'écran, « Personnaliser », puis touche la zone des widgets.
@@ -71,7 +71,7 @@ export function WidgetSettings() {
           />
         </View>
         <Text style={styles.text}>
-          iOS te demandera l'autorisation « Toujours ». Sheapherd relève alors ta position quand tu te déplaces, même
+          iOS te demandera l'autorisation « Toujours ». Shepherd relève alors ta position quand tu te déplaces, même
           fermée.
         </Text>
         <Text style={styles.text}>

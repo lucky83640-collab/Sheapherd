@@ -1,6 +1,6 @@
 ---
 name: Idée de fonctionnalité
-about: Proposer une nouvelle fonctionnalité pour Sheapherd
+about: Proposer une nouvelle fonctionnalité pour Shepherd
 labels: fonctionnalité
 ---
 

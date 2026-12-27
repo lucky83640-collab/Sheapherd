@@ -122,7 +122,7 @@ const NATIONAL_SOURCES: Source[] = [
     url: "https://www.data.gouv.fr/datasets/admin-express-cog-simplifiee-metropole-drom-saint-martin-saint-barthelemy-2020-2026",
     demo: false,
   },
-  { label: "Signalements Sheapherd (au moins 3 personnes distinctes par cellule)", demo: false },
+  { label: "Signalements Shepherd (au moins 3 personnes distinctes par cellule)", demo: false },
 ];
 
 /** Un département : ses communes, l'activité par cellule et la moyenne de chaque commune. */

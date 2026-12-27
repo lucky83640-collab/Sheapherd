@@ -1,9 +1,9 @@
 Pod::Spec.new do |s|
   s.name           = 'ZoneWidget'
   s.version        = '1.0.0'
-  s.summary        = 'Position partagée avec le widget de zone de Sheapherd'
+  s.summary        = 'Position partagée avec le widget de zone de Shepherd'
   s.description    = s.summary
-  s.author         = 'Sheapherd'
+  s.author         = 'Shepherd'
   s.homepage       = 'https://github.com/lucky83640-collab/Sheapherd'
   s.license        = 'UNLICENSED'
   s.platforms      = { :ios => '16.4' }

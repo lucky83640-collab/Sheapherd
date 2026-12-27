@@ -3,7 +3,7 @@
 module.exports = (config) => ({
   type: "widget",
   name: "SheapherdWidget",
-  displayName: "Sheapherd",
+  displayName: "Shepherd",
   bundleIdentifier: ".widget",
   deploymentTarget: "17.0",
   frameworks: ["SwiftUI", "WidgetKit", "CoreLocation"],

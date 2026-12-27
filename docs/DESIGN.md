@@ -1,6 +1,6 @@
 # Style de l'app
 
-Sheapherd reprend le style de **Kamto**, l'autre app d'Antoine : un look iOS natif, centré sur la carte.
+Shepherd reprend le style de **Kamto**, l'autre app d'Antoine : un look iOS natif, centré sur la carte.
 
 - **Carte plein écran**, sans barre en haut.
 - **« Où aller ? »** : carte claire « verre dépoli » en haut, avec une pastille de la couleur du niveau de

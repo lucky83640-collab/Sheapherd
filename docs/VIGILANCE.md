@@ -52,7 +52,7 @@ Vigilance(cellule) = Prior_commune × Lieu / Lieu_moyen_commune × Nuit × Écla
 | Bars (nuit seulement) | Sirene | au moins 4 bars : ×1,2 | `placeEffect` |
 | Nuit | hypothèse | ×1,1 partout | `NIGHT_EFFECT` |
 | Éclairage (nuit seulement) | Marseille : inventaire 2023. Ailleurs : extinction nocturne de la commune vue par satellite (Cerema) | Marseille : ≥ 30 lampadaires ×0,92, < 10 ×1,2. Ailleurs : commune éteinte ×1,1 | `lightingEffect` |
-| Signalements | Utilisateurs Sheapherd | ×1 tant que moins de 3 personnes distinctes, puis lissage borné entre ×0,8 et ×2,5 | `reportsEffect` |
+| Signalements | Utilisateurs Shepherd | ×1 tant que moins de 3 personnes distinctes, puis lissage borné entre ×0,8 et ×2,5 | `reportsEffect` |
 
 Seuils : < 1 habituelle · ≥ 1 légère · ≥ 1,3 modérée · ≥ 1,7 élevée · ≥ 2,2 très élevée. Une valeur de 1 est la moyenne
 nationale de jour : un lieu ordinaire reste ainsi dans les deux premiers niveaux, même la nuit.

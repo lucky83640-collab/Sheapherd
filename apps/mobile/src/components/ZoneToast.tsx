@@ -34,7 +34,7 @@ export function ZoneToast({ message, top }: { message: { id: number; text: strin
           <Image source={require("../../assets/logo-tile.png")} style={styles.icon} />
           <View style={styles.flex}>
             <View style={styles.head}>
-              <Text style={styles.app}>SHEAPHERD</Text>
+              <Text style={styles.app}>SHEPHERD</Text>
               <Text style={styles.when}>maintenant</Text>
             </View>
             <Text style={styles.body}>{message.text}</Text>

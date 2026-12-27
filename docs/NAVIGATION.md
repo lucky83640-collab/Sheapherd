@@ -67,7 +67,7 @@ node apps/server/scripts/import-rues.mjs --out apps/server/data/rues --date 2026
 ```
 
 **Licence** : © les contributeurs d'OpenStreetMap, ODbL. L'attribution est affichée sous les itinéraires.
-Les signalements Sheapherd ne sont jamais fusionnés dans ces fichiers (voir le rapport de recherche :
+Les signalements Shepherd ne sont jamais fusionnés dans ces fichiers (voir le rapport de recherche :
 risque de partage à l'identique).
 
 ## Indications de rue (`packages/core/src/guidance.ts`)

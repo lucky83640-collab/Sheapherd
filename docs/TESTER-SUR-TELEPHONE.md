@@ -1,4 +1,4 @@
-# Tester Sheapherd sur ton téléphone
+# Tester Shepherd sur ton téléphone
 
 Il faut ton ordinateur (Windows ou Mac) et ton téléphone **sur le même Wi-Fi**.
 L'ordinateur fait tourner le serveur et envoie l'app au téléphone. Compte 10 minutes la première fois.
@@ -19,7 +19,7 @@ npm install
 npm run dev:server
 ```
 
-Laisse cette fenêtre ouverte. Elle affiche « Sheapherd API sur http://localhost:4000 ».
+Laisse cette fenêtre ouverte. Elle affiche « Shepherd API sur http://localhost:4000 ».
 
 ## 3. Lancer l'app (fenêtre de terminal n° 2)
 

@@ -8,7 +8,7 @@
  * Les extraits doivent porter les coordonnées sur les voies (osmium add-locations-to-ways). Nécessite osmium-tool.
  *
  * Licence : données © les contributeurs d'OpenStreetMap, ODbL. Les fichiers produits restent sous ODbL. Les
- * signalements Sheapherd n'y sont JAMAIS fusionnés, pour ne pas tomber sous le partage à l'identique.
+ * signalements Shepherd n'y sont JAMAIS fusionnés, pour ne pas tomber sous le partage à l'identique.
  */
 import { spawn } from "node:child_process";
 import { closeSync, mkdirSync, openSync, writeFileSync, writeSync } from "node:fs";
