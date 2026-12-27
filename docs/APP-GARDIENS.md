@@ -3,9 +3,6 @@
 Application séparée (`apps/gardien`) pour les personnes qui offrent leur aide. Même style que l'app principale,
 avec une icône sur fond bleu pour ne pas les confondre.
 
-Son nom suit la langue du téléphone, comme l'app principale : **Berger Gardien** en français, **Shepherd Gardien** ailleurs
-(`apps/gardien/locales`, et `APP_NAME` dans `src/appName.ts` pour les écrans).
-
 ## L'essayer
 
 ```

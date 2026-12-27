@@ -1,9 +1,0 @@
-{
-  "ios": {
-    "CFBundleDisplayName": "Shepherd Gardien",
-    "CFBundleName": "Shepherd Gardien"
-  },
-  "android": {
-    "app_name": "Shepherd Gardien"
-  }
-}

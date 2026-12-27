@@ -6,14 +6,9 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "locales": {
-      "fr": "./locales/fr.json",
-      "en": "./locales/en.json"
-    },
     "ios": {
       "bundleIdentifier": "app.sheapherd.gardien",
       "infoPlist": {
-        "CFBundleAllowMixedLocalizations": true,
         "NSLocationWhenInUseUsageDescription": "Shepherd Gardien utilise ta position, seulement quand tu es disponible, pour te proposer les alertes proches et te guider."
       }
     },
@@ -56,16 +51,7 @@
           "photosPermission": false
         }
       ],
-      "expo-secure-store",
-      [
-        "expo-localization",
-        {
-          "supportedLocales": [
-            "en",
-            "fr"
-          ]
-        }
-      ]
+      "expo-secure-store"
     ]
   }
 }
