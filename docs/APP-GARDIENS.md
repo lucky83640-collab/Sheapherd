@@ -135,9 +135,9 @@ Shepherd et Shepherd Gardien doivent utiliser **le même serveur**, sinon les al
 
 1. Déployer cette version, avec `SHEAPHERD_TEST_ALERTS=1`, `SHEAPHERD_TEST_CODE` (`openssl rand -hex 8`), `SHEAPHERD_DATA_FILE`,
    `SHEAPHERD_DATA_KEY` et `SHEAPHERD_MODERATION_TOKEN`. Jamais `SHEAPHERD_DEMO`.
-2. Laisser passer `/entraide/` dans nginx. `/incidents` reste fermé.
+2. Laisser passer `/entraide/` dans Caddy, sauf `/entraide/moderation`, fermé depuis Internet. `/incidents` reste fermé.
 3. Installer les deux apps avec l'adresse de ce serveur, puis donner le code aux seules personnes prévenues de l'essai.
-4. Valider chaque Gardien avec le jeton de modération.
+4. Valider chaque Gardien avec le jeton de modération, en SSH sur le serveur (`http://localhost:4000/entraide/moderation`).
 
 ## Protection des personnes
 
