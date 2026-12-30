@@ -69,6 +69,8 @@ export interface AssignedAlert {
   createdAt: string;
   firstName: string;
   position: LatLng;
+  /** Âge de cette position. Absent si le serveur est plus ancien que l'app. */
+  positionAgeMs?: number | null;
   codeWord: string;
   messages: Message[];
   deposits: Deposit[];
@@ -142,8 +144,9 @@ async function call<T>(path: string, token?: string, method = "GET", body?: obje
 }
 
 export const publicApi = {
-  register: (firstName: string, birthDate: string) => call<{ id: string; token: string }>("/entraide/gardiens", undefined, "POST", { firstName, birthDate }),
-  minAge: () => call<{ guardianMinAge: number }>("/entraide/statut").then((s) => s.guardianMinAge),
+  register: (firstName: string, birthDate: string, code?: string) =>
+    call<{ id: string; token: string }>("/entraide/gardiens", undefined, "POST", { firstName, birthDate, code }),
+  status: () => call<{ guardianMinAge: number; codeRequired?: boolean }>("/entraide/statut"),
   training: () => call<Training>("/entraide/formation"),
   /** Trajet à pied le plus sûr sur le vrai réseau de rues, quand la ville est couverte. */
   route: async (from: LatLng, to: LatLng): Promise<LatLng[]> => {

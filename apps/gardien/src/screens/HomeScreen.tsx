@@ -379,6 +379,9 @@ function Offer({ alert, busy, onAccept, onRefuse }: { alert: OfferedAlert; busy:
   );
 }
 
+/** Au-delà, le téléphone de la personne n'envoie plus sa position : elle a pu bouger. */
+const STALE_POSITION_MS = 60_000;
+
 function Going({ alert, onMessages }: { alert: AssignedAlert; onMessages: () => void }) {
   const [callError, setCallError] = useState<string | null>(null);
   const received = alert.messages.filter((m) => m.from === "personne").length;
@@ -387,7 +390,13 @@ function Going({ alert, onMessages }: { alert: AssignedAlert; onMessages: () => 
       <View style={styles.person}>
         <View style={styles.flex}>
           <Text style={styles.sheetTitle}>{alert.firstName} t'attend</Text>
-          <Text style={text.sub}>Ton arrivée est annoncée</Text>
+          {(alert.positionAgeMs ?? 0) > STALE_POSITION_MS ? (
+            <Text style={text.error}>
+              Position reçue il y a {Math.round(alert.positionAgeMs! / 60_000)} min : {alert.firstName} a pu bouger.
+            </Text>
+          ) : (
+            <Text style={text.sub}>Ton arrivée est annoncée</Text>
+          )}
         </View>
         <View style={styles.word}>
           <Text style={text.small}>Mot commun</Text>

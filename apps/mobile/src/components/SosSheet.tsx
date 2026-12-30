@@ -1,10 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { api, type Plan } from "../api";
 import { isActive } from "../guardians/api";
 import { HelpPanel } from "../guardians/HelpPanel";
-import { useHelpAlert, type HelpAlertControl } from "../guardians/useHelpAlert";
+import { sms114 } from "../guardians/situation";
+import type { HelpAlertControl } from "../guardians/useHelpAlert";
+import type { UserPosition } from "../location/useUserLocation";
 import { colors, radius } from "../theme";
 import { ReportForm } from "./ReportForm";
 
@@ -14,13 +16,24 @@ const price = (cents: number) =>
 /**
  * Espace SOS, ouvert par le bouton rouge de la carte : appels d'urgence d'abord, puis l'alerte aux Gardiens
  * (en test, si le serveur l'ouvre), puis l'abonnement.
- * Les appels ne dépendent ni du serveur ni de l'abonnement.
+ * Les appels ne dépendent ni du serveur ni de l'abonnement. L'alerte est suivie par l'écran de la carte,
+ * pour continuer quand on referme cette feuille.
  */
-export function SosSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export function SosSheet({
+  visible,
+  onClose,
+  help,
+  position,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  help: HelpAlertControl;
+  position: UserPosition | null;
+}) {
   const [reporting, setReporting] = useState(false);
-  // Ici et non dans la feuille : une alerte en cours continue d'être suivie quand on la referme.
-  const help = useHelpAlert(visible);
-  const active = isActive(help.alert);
+  const active = isActive(help.alert) || help.sending !== null;
+  // Calculé au moment de l'appui, pour ne pas envoyer une position périmée.
+  const sms = () => sms114(position, Date.now(), Platform.OS === "ios");
   const close = () => {
     setReporting(false);
     onClose();
@@ -28,7 +41,7 @@ export function SosSheet({ visible, onClose }: { visible: boolean; onClose: () =
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
-      {active && <PinnedCalls />}
+      {active && <PinnedCalls sms={sms} />}
       <ScrollView style={styles.sheet} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <Text style={styles.title}>{reporting ? "Signaler ici" : "Besoin d'aide ?"}</Text>
@@ -45,7 +58,7 @@ export function SosSheet({ visible, onClose }: { visible: boolean; onClose: () =
           <ReportForm />
         ) : (
           <>
-            {!active && <EmergencyCalls />}
+            {!active && <EmergencyCalls sms={sms} />}
             <HelpPanel help={help} />
             <Subscription help={help} />
             <Pressable style={styles.report} onPress={() => setReporting(true)} accessibilityRole="button">
@@ -60,12 +73,12 @@ export function SosSheet({ visible, onClose }: { visible: boolean; onClose: () =
 }
 
 /** Pendant une alerte, les appels d'urgence restent en haut de l'écran, même quand on fait défiler ou qu'on écrit. */
-function PinnedCalls() {
+function PinnedCalls({ sms }: { sms: () => string }) {
   const [error, setError] = useState<string | null>(null);
-  const call = (url: string, label: string, hint: string, fallback: string, wide?: boolean) => (
+  const call = (url: () => string, label: string, hint: string, fallback: string, wide?: boolean) => (
     <Pressable
       style={({ pressed }) => [styles.pinned, wide && styles.pinnedWide, pressed && styles.pressed]}
-      onPress={() => void Linking.openURL(url).catch(() => setError(fallback))}
+      onPress={() => void Linking.openURL(url()).catch(() => setError(fallback))}
       accessibilityRole="button"
       accessibilityLabel={hint}
     >
@@ -75,25 +88,25 @@ function PinnedCalls() {
   return (
     <View style={styles.pinnedBar}>
       <View style={styles.row}>
-        {call("tel:17", "Appeler le 17", "Appeler le 17, police secours", "Impossible de lancer l'appel. Compose le 17.", true)}
-        {call("tel:112", "112", "Appeler le 112", "Impossible de lancer l'appel. Compose le 112.")}
-        {call("sms:114", "SMS 114", "Écrire un SMS au 114", "Impossible d'ouvrir les messages. Écris un SMS au 114.")}
+        {call(() => "tel:17", "Appeler le 17", "Appeler le 17, police secours", "Impossible de lancer l'appel. Compose le 17.", true)}
+        {call(() => "tel:112", "112", "Appeler le 112", "Impossible de lancer l'appel. Compose le 112.")}
+        {call(sms, "SMS 114", "Écrire un SMS au 114", "Impossible d'ouvrir les messages. Écris un SMS au 114.")}
       </View>
       {error && <Text style={styles.error}>{error}</Text>}
     </View>
   );
 }
 
-function EmergencyCalls() {
+function EmergencyCalls({ sms }: { sms: () => string }) {
   const [error, setError] = useState<string | null>(null);
-  const open = (url: string, fallback: string) => () => {
-    Linking.openURL(url).catch(() => setError(fallback));
+  const open = (url: () => string, fallback: string) => () => {
+    Linking.openURL(url()).catch(() => setError(fallback));
   };
   return (
     <View style={styles.group}>
       <Pressable
         style={({ pressed }) => [styles.police, pressed && styles.pressed]}
-        onPress={open("tel:17", "Impossible de lancer l'appel. Compose le 17.")}
+        onPress={open(() => "tel:17", "Impossible de lancer l'appel. Compose le 17.")}
         accessibilityRole="button"
       >
         <Ionicons name="call" size={30} color="#FFFFFF" />
@@ -107,13 +120,13 @@ function EmergencyCalls() {
           icon="call-outline"
           title="112"
           sub="Urgences en Europe"
-          onPress={open("tel:112", "Impossible de lancer l'appel. Compose le 112.")}
+          onPress={open(() => "tel:112", "Impossible de lancer l'appel. Compose le 112.")}
         />
         <SmallCall
           icon="chatbubble-outline"
           title="SMS au 114"
-          sub="Si tu ne peux pas parler"
-          onPress={open("sms:114", "Impossible d'ouvrir les messages. Écris un SMS au 114.")}
+          sub="Sans parler, avec ta position"
+          onPress={open(sms, "Impossible d'ouvrir les messages. Écris un SMS au 114.")}
         />
       </View>
       {error && <Text style={styles.error}>{error}</Text>}
@@ -154,11 +167,15 @@ function Subscription({ help }: { help: HelpAlertControl }) {
   useEffect(() => {
     api
       .plans()
-      .then((plans) => setPlan(plans.find((p) => p.id === "protection") ?? null))
+      .then((plans) => {
+        setPlan(plans.find((p) => p.id === "protection") ?? null);
+        setFailed(false);
+      })
       .catch(() => setFailed(true));
-  }, []);
+    // Relu quand la connexion revient.
+  }, [help.availability]);
 
-  if (failed) return <Text style={styles.note}>L'abonnement ne peut pas s'afficher sans connexion.</Text>;
+  if (failed && !plan) return <Text style={styles.note}>L'abonnement ne peut pas s'afficher sans connexion.</Text>;
   if (!plan) return null;
   return (
     <View style={styles.card}>
@@ -175,7 +192,7 @@ function Subscription({ help }: { help: HelpAlertControl }) {
           <Text style={styles.featureText}>{f}</Text>
         </View>
       ))}
-      {help.open ? (
+      {help.availability === "ouvert" ? (
         <TestSubscription help={help} />
       ) : (
         <View style={styles.subscribe} accessibilityRole="button" accessibilityState={{ disabled: true }}>
@@ -193,16 +210,34 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "n
 
 function TestSubscription({ help }: { help: HelpAlertControl }) {
   const s = help.subscription;
+  const [code, setCode] = useState("");
   if (!s?.active) {
+    const missing = help.needsCode && !code.trim();
     return (
-      <Pressable
-        style={({ pressed }) => [styles.testButton, (pressed || help.busy) && styles.pressed]}
-        onPress={() => void help.subscribeTest()}
-        disabled={help.busy}
-        accessibilityRole="button"
-      >
-        <Text style={styles.testButtonText}>Activer l'abonnement de test (gratuit)</Text>
-      </Pressable>
+      <>
+        {help.needsCode && (
+          <TextInput
+            style={styles.input}
+            value={code}
+            onChangeText={setCode}
+            placeholder="Code d'essai"
+            placeholderTextColor={colors.muted}
+            autoCapitalize="none"
+            autoCorrect={false}
+            maxLength={200}
+            accessibilityLabel="Code d'essai"
+          />
+        )}
+        <Pressable
+          style={({ pressed }) => [styles.testButton, (pressed || help.busy || missing) && styles.pressed]}
+          onPress={() => void help.subscribeTest(code)}
+          disabled={help.busy || missing}
+          accessibilityRole="button"
+        >
+          <Text style={styles.testButtonText}>Activer l'abonnement de test (gratuit)</Text>
+        </Pressable>
+        {help.error && <Text style={styles.error}>{help.error}</Text>}
+      </>
     );
   }
   const alert = isActive(help.alert)
@@ -263,6 +298,7 @@ const styles = StyleSheet.create({
   subscribe: { backgroundColor: colors.surfaceMuted, borderRadius: radius.button, padding: 14, alignItems: "center" },
   active: { backgroundColor: colors.primarySoft, borderRadius: radius.button, padding: 14, gap: 6 },
   activeTitle: { fontSize: 17, fontWeight: "600", color: colors.text },
+  input: { backgroundColor: colors.surfaceMuted, borderRadius: radius.button, padding: 13, fontSize: 16, color: colors.text },
   testButton: { borderRadius: radius.button, backgroundColor: colors.primary, padding: 15, alignItems: "center" },
   testButtonText: { textAlign: "center", color: "#FFFFFF", fontSize: 17, fontWeight: "600" },
   subscribeText: { fontSize: 17, fontWeight: "600", color: colors.muted },

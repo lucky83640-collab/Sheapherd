@@ -213,7 +213,7 @@ describe("ouverture des alertes", () => {
     service = new GuardianService({ demo: false, activeSubscribers: () => 0 });
     app = createApp(store, { guardians: service });
     const p = await newPerson();
-    expect((await request(app).get("/entraide/statut")).body).toEqual({ alerts: "ferme", maxMeters: 500, guardianMinAge: 18 });
+    expect((await request(app).get("/entraide/statut")).body).toEqual({ alerts: "ferme", maxMeters: 500, guardianMinAge: 18, codeRequired: false });
     expect((await p.post("/alertes", { position: VICTIM })).status).toBe(403);
     expect(service.alerts).toHaveLength(0);
   });

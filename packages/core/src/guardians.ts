@@ -14,7 +14,7 @@ export const SELECTION_WINDOW_MS = 10_000;
 /** Une alerte sans Gardien retenu se ferme seule après ce délai. */
 export const ALERT_EXPIRY_MS = 15 * 60_000;
 /** Un Gardien retenu qui ne donne plus signe de vie en route est remplacé après ce délai. */
-export const GUARDIAN_SILENCE_MS = 5 * 60_000;
+export const GUARDIAN_SILENCE_MS = 2 * 60_000;
 /** Distance sous laquelle le Gardien est considéré sur place. */
 export const ON_SITE_METERS = 60;
 

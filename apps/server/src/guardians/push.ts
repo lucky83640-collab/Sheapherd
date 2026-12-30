@@ -80,7 +80,7 @@ export class ExpoPushSender implements PushSender {
     }
     return batch.map((p, i) => {
       const ticket = reply[i];
-      if (ticket?.status !== "ok") return ticket ? this.explain(ticket) : "refuse";
+      if (ticket?.status !== "ok") return ticket ? this.explain(ticket) : "a_reessayer";
       if (ticket.id) this.waiting.push({ id: ticket.id, token: p.token, at: this.clock() });
       return "envoye";
     });
@@ -109,7 +109,8 @@ export class ExpoPushSender implements PushSender {
         signal: AbortSignal.timeout(10_000),
       });
       if (!res.ok) return res.status;
-      return ((await res.json()) as { data: T }).data;
+      const { data } = (await res.json()) as { data?: T | null };
+      return data ?? 0;
     } catch {
       return 0;
     }
