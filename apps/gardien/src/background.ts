@@ -21,6 +21,8 @@ const WATCH_CHECK_MS = 60_000;
 const WATCH_MOVE_METERS = 40;
 /** Rappel sans déplacement : le serveur efface une position sans nouvelles depuis 30 minutes. */
 const WATCH_REMINDER_MS = 5 * 60_000;
+/** En route, le téléphone fait le point chaque seconde : un envoi toutes les 5 s suffit. */
+const HELP_SEND_MS = 5_000;
 let sent: { position: LatLng; at: number } | null = null;
 
 const worthSending = (p: LatLng) =>
@@ -35,7 +37,7 @@ const send = (always: boolean) => async ({ data, error }: Batch) => {
   const token = await session.load();
   if (!last) return;
   const position = { lat: last.coords.latitude, lng: last.coords.longitude };
-  if (!always && !worthSending(position)) return;
+  if (always ? sent && Date.now() - sent.at < HELP_SEND_MS : !worthSending(position)) return;
   if (!token) return setBackgroundTracking("arret");
   try {
     const { alert } = await guardianApi(token).signal(position, last.coords.accuracy);
@@ -64,8 +66,8 @@ const OPTIONS: Record<string, Location.LocationTaskOptions> = {
     },
   },
   [HELP]: {
+    // Sans distance minimale : à l'arrêt, le Gardien passerait pour injoignable et serait remplacé.
     accuracy: Location.Accuracy.High,
-    distanceInterval: 10,
     timeInterval: 10_000,
     pausesUpdatesAutomatically: false,
     showsBackgroundLocationIndicator: true,

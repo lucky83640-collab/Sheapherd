@@ -24,6 +24,7 @@ import type { Place } from "../geocoding";
 import { RouteLandmarks } from "../components/RouteLandmarks";
 import { UserLocationMarker } from "../components/UserLocationMarker";
 import { distanceMeters, pointInPolygon } from "../geo";
+import { useHelpAlert } from "../guardians/useHelpAlert";
 import { useUserLocation } from "../location/useUserLocation";
 import { ZoneWidget } from "../../modules/zone-widget";
 import { profileOf } from "../navigation/guidance";
@@ -54,6 +55,9 @@ const FOLLOW_ZOOM = 17;
  */
 const FOLLOW_ALTITUDE = { follow: 1000, compass: 500 };
 
+/** Assez foncées pour un texte blanc lisible. */
+const BANNER_COLORS = { neutral: "#0062CC", warning: "#D70015", good: "#1E7B34" } as const;
+
 export function MapScreen() {
   const mapRef = useRef<MapView>(null);
   const insets = useSafeAreaInsets();
@@ -61,6 +65,8 @@ export function MapScreen() {
   const showVigilance = settings.showZones;
   const [showSettings, setShowSettings] = useState(false);
   const [showSos, setShowSos] = useState(false);
+  // Ici et non dans l'espace SOS : une alerte en cours continue d'être suivie quand on le referme.
+  const help = useHelpAlert(showSos);
   /** Navigation en cours (après « Démarrer »). */
   const [navigating, setNavigating] = useState(false);
   /** Profil choisi au démarrage, gardé pour tous les recalculs. */
@@ -423,6 +429,18 @@ export function MapScreen() {
             onClear={clearRoute}
           />
         )}
+        {help.banner && (
+          <Pressable
+            style={[styles.alertBanner, { backgroundColor: BANNER_COLORS[help.banner.tone] }]}
+            onPress={() => setShowSos(true)}
+            accessibilityRole="button"
+            accessibilityLiveRegion="assertive"
+            accessibilityHint="Ouvre l'espace SOS"
+          >
+            <Text style={styles.alertBannerText}>{help.banner.text}</Text>
+            <Text style={styles.alertBannerOpen}>Ouvrir</Text>
+          </Pressable>
+        )}
         {location.status !== "watching" && location.status !== "requesting" && (
           <LocationConsentCard
             status={location.status}
@@ -536,7 +554,7 @@ export function MapScreen() {
         sources={vigilance?.sources ?? null}
         onAskLocation={location.start}
       />
-      <SosSheet visible={showSos} onClose={() => setShowSos(false)} />
+      <SosSheet visible={showSos} onClose={() => setShowSos(false)} help={help} position={position} />
     </View>
   );
 }
@@ -662,6 +680,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     ...shadow,
   },
+  alertBanner: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: radius.card, padding: 14, ...shadow },
+  alertBannerText: { flex: 1, color: "#FFFFFF", fontSize: 16, fontWeight: "700" },
+  alertBannerOpen: { color: "#FFFFFF", fontSize: 16, fontWeight: "600", textDecorationLine: "underline" },
   sosPressed: { opacity: 0.8 },
   sosText: { color: "#FFFFFF", fontSize: 21, fontWeight: "800" },
   ctrls: { gap: 9 },

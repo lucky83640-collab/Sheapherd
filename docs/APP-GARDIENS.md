@@ -40,11 +40,13 @@ et « Simuler mon arrivée ». Ne jamais activer ce mode sur un serveur public :
 - **Plainte obligatoire** après une alerte avant d'en lancer une autre.
 - Seules comptent les alertes pour lesquelles un Gardien a été retenu : une alerte sans réponse n'est pas perdue.
 - Le 17, le 112 et le 114 ne passent jamais par ces règles.
-- Un Gardien qui renonce, ou qui ne donne plus signe pendant 5 min en route, est remplacé.
+- Un Gardien qui renonce, ou qui ne donne plus signe pendant 2 min en route, est remplacé. La personne lit « Le Gardien ne vient plus ».
 - Les **3 Gardiens disponibles les plus proches**, à moins de 500 m, sont contactés. Si l'un refuse, le suivant l'est tout de
   suite. Sans réponse après 1 minute, les suivants le sont aussi ; les premiers peuvent encore accepter. Jamais au-delà de 500 m.
   Chaque Gardien peut se limiter à 200 m ou 300 m. Tout se change au même endroit : `ALERT_RADIUS_METERS`, `CONTACT_COUNT`,
   `CONTACT_WAIT_MS`.
+- Un Gardien injoignable (ni notification, ni app ouverte depuis 30 s) n'occupe pas une des 3 places. Il voit l'alerte s'il
+  rouvre son app.
 - La distance se mesure entre les deux vraies positions, avec une marge égale à l'imprécision du GPS, 50 m au plus.
 - Si personne n'accepte dans la minute, qu'il y ait un Gardien à portée ou non, la personne le lit et est renvoyée au 17 et au 112.
 - Une alerte sans volontaire se ferme après 15 min.
@@ -97,7 +99,8 @@ Un abonnement arrêté reste valable jusqu'à la fin du mois commencé.
 
 L'espace SOS de l'app principale (`apps/mobile/src/guardians`) peut lancer une alerte, marquée **TEST**, toujours sous
 les appels au 17, au 112 et au 114. Elle n'apparaît que si le serveur l'ouvre : `SHEAPHERD_DEMO=1`, ou
-`SHEAPHERD_TEST_ALERTS=1` pour des essais avec de vrais Gardiens validés par la modération. Fermé par défaut.
+`SHEAPHERD_TEST_ALERTS=1` avec `SHEAPHERD_TEST_CODE` pour des essais avec de vrais Gardiens validés par la modération.
+Fermé par défaut, et fermé aussi si le code manque ou fait moins de 12 caractères.
 
 L'écran n'annonce un Gardien que si le serveur a répondu depuis moins de 20 s, qu'un Gardien a été **retenu** et qu'il
 a donné des nouvelles depuis moins de 60 s. Sinon il dit que personne n'a accepté, ou qu'on ne sait pas, et renvoie
@@ -106,6 +109,35 @@ au 17. Règles et tests : `situation.ts`, `test/situation.test.ts`.
 Pour essayer : le serveur en démonstration, Shepherd sur un téléphone, l'app des Gardiens sur un autre, à moins de 500 m.
 Dans Shepherd, activer d'abord l'abonnement de test, dans l'espace SOS.
 « Recommencer le test à zéro » lève la limite d'une alerte par mois, pour les essais seulement.
+
+## Quand quelque chose se passe mal
+
+Aucun réseau ne garantit qu'une alerte arrive. La règle est donc : réessayer, et ne jamais laisser croire qu'elle est partie.
+
+| Panne | Ce qui se passe |
+| --- | --- |
+| Pas de réseau, serveur muet | L'app réessaie après 1, 2, 3 puis toutes les 5 s, 15 min au plus, et affiche « Alerte pas confirmée » avec le 17. |
+| La réponse se perd | Chaque demande a un numéro (`requestId`) : l'envoyer dix fois ne crée qu'une alerte. |
+| Annulée sans réponse | L'app insiste jusqu'à ce que le serveur confirme l'annulation. Une demande annulée n'est plus acceptée. |
+| Écran verrouillé, app en arrière-plan | La position continue de partir jusqu'à la fin de l'alerte (`tracking.ts`). |
+| App fermée de force | Le Gardien lit l'âge de la dernière position reçue. À la réouverture, l'alerte reprend. |
+| GPS muet | Dernière position connue (5 min et 200 m au plus), corrigée dès que possible. Sinon, l'app dit que rien n'est parti. |
+| Serveur relancé | Les alertes reprennent. Le temps de panne n'est pas compté comme un silence du Gardien. Après 15 min, l'alerte est fermée. |
+| Envoi des notifications en panne | 5 essais en 30 s environ, puis les Gardiens suivants. |
+
+Si Internet manque, le SMS au 114 s'ouvre déjà rempli avec la position : il passe par le réseau téléphonique.
+
+Tests : `apps/server/test/sos.test.ts`, `apps/mobile/test/send.test.ts`, `apps/mobile/test/situation.test.ts`.
+
+## Ouvrir les essais sur le serveur en ligne
+
+Shepherd et Shepherd Gardien doivent utiliser **le même serveur**, sinon les alertes n'arrivent à personne.
+
+1. Déployer cette version, avec `SHEAPHERD_TEST_ALERTS=1`, `SHEAPHERD_TEST_CODE` (`openssl rand -hex 8`), `SHEAPHERD_DATA_FILE`,
+   `SHEAPHERD_DATA_KEY` et `SHEAPHERD_MODERATION_TOKEN`. Jamais `SHEAPHERD_DEMO`.
+2. Laisser passer `/entraide/` dans nginx. `/incidents` reste fermé.
+3. Installer les deux apps avec l'adresse de ce serveur, puis donner le code aux seules personnes prévenues de l'essai.
+4. Valider chaque Gardien avec le jeton de modération.
 
 ## Protection des personnes
 
@@ -131,4 +163,5 @@ Dans Shepherd, activer d'abord l'abonnement de test, dans l'espace SOS.
 - [ ] Vérification des achats Apple et Google, et comptes liés à un téléphone (sinon une réinscription contourne la limite)
 - [ ] Serveur en ligne en HTTPS, avec sauvegarde du fichier de données et clé gardée à part
 - [ ] Formation relue par un professionnel
-- [ ] Limitation du nombre de requêtes
+- [ ] Limitation du nombre de requêtes (seuls les codes d'essai faux sont limités : 20 en 10 min)
+- [ ] Essai de l'écran verrouillé sur un vrai iPhone

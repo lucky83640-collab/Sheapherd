@@ -8,7 +8,11 @@ import { Store } from "./store.js";
 const port = Number(process.env.PORT ?? 4000);
 const demo = process.env.SHEAPHERD_DEMO === "1";
 if (demo) console.log("Mode démonstration : identités validées d'office, alertes fictives.");
-const testAlerts = process.env.SHEAPHERD_TEST_ALERTS === "1";
+const accessCode = process.env.SHEAPHERD_TEST_CODE?.trim() || undefined;
+const wantsAlerts = process.env.SHEAPHERD_TEST_ALERTS === "1";
+// Fermé par défaut : sans code, n'importe qui pourrait envoyer de fausses alertes.
+const testAlerts = wantsAlerts && accessCode !== undefined && accessCode.length >= 12;
+if (wantsAlerts && !testAlerts) console.error("Alertes fermées : SHEAPHERD_TEST_CODE doit contenir au moins 12 caractères.");
 if (testAlerts) console.log("Alertes aux Gardiens ouvertes, pour des essais.");
 
 const { SHEAPHERD_DATA_FILE: dataFile, SHEAPHERD_DATA_KEY: dataKey, SHEAPHERD_PUSH, EXPO_ACCESS_TOKEN } = process.env;
@@ -17,6 +21,7 @@ const store = new Store();
 const guardians = new GuardianService({
   demo,
   testAlerts,
+  accessCode,
   activeSubscribers: () => store.activeSubscribers,
   storage: dataFile ? new SqliteStorage(dataFile, dataKey ?? "") : undefined,
   push: SHEAPHERD_PUSH === "expo" ? new ExpoPushSender(EXPO_ACCESS_TOKEN || undefined) : undefined,

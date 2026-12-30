@@ -10,6 +10,8 @@ const position = z.object({ lat: z.number().min(-90).max(90), lng: z.number().mi
 const firstName = z.string().trim().min(1).max(40);
 const birthDate = z.string().max(10);
 const withPosition = z.object({ position, accuracy: z.number().min(0).nullish().transform((n) => n ?? null) });
+const requestId = z.string().regex(/^[\w-]{8,64}$/);
+const code = z.string().max(200).optional();
 const message = z.object({ text: z.string().trim().min(1).max(500) });
 const hour = z.number().int().min(0).max(23);
 
@@ -78,11 +80,13 @@ export function guardiansRouter(service: GuardianService, moderationToken?: stri
   });
 
   /** Dit à l'app principale si l'alerte est proposée, et sous quelle forme. */
-  r.get("/statut", (_req, res) => res.json({ alerts: service.acceptsAlerts ? "test" : "ferme", maxMeters: ALERT_RADIUS_METERS, guardianMinAge: GUARDIAN_MIN_AGE }));
+  r.get("/statut", (_req, res) => res.json({ alerts: service.acceptsAlerts ? "test" : "ferme", maxMeters: ALERT_RADIUS_METERS, guardianMinAge: GUARDIAN_MIN_AGE, codeRequired: !!service.options.accessCode }));
 
   // ---- Personne aidée ----
   r.post("/personnes", (req, res) => {
-    res.status(201).json(service.registerPerson(parse(z.object({ firstName }), req.body).firstName));
+    const body = parse(z.object({ firstName, code }), req.body);
+    service.checkAccessCode(body.code);
+    res.status(201).json(service.registerPerson(body.firstName));
   });
   r.delete("/compte", (req, res) => {
     service.removePerson(person(req));
@@ -97,10 +101,16 @@ export function guardiansRouter(service: GuardianService, moderationToken?: stri
   r.get("/alertes/droit", (req, res) => res.json(service.permission(person(req))));
   r.post("/alertes", (req, res) => {
     const id = person(req);
-    const body = parse(withPosition.extend({ firstName: firstName.optional() }), req.body);
+    const body = parse(withPosition.extend({ firstName: firstName.optional(), requestId: requestId.optional() }), req.body);
     // Le prénom se donne au moment de l'alerte, alors que le compte peut dater de l'abonnement.
     if (body.firstName) service.renamePerson(id, body.firstName);
-    res.status(201).json(service.personView(service.createAlert(id, body.position, body.accuracy)));
+    res.status(201).json(service.personView(service.createAlert(id, body.position, body.accuracy, body.requestId)));
+  });
+  r.post("/alertes/annuler", (req, res) => {
+    const id = person(req);
+    service.cancelRequest(id, parse(z.object({ requestId }), req.body).requestId);
+    const alert = service.latestAlert(id);
+    res.json({ alert: alert && service.personView(alert) });
   });
   r.get("/alertes/derniere", (req, res) => {
     const alert = service.latestAlert(person(req));
@@ -139,7 +149,8 @@ export function guardiansRouter(service: GuardianService, moderationToken?: stri
     res.json({ lessons: LESSONS, questions: publicQuestions(), charter: CHARTER, charterVersion: CHARTER_VERSION }),
   );
   r.post("/gardiens", (req, res) => {
-    const body = parse(z.object({ firstName, birthDate }), req.body);
+    const body = parse(z.object({ firstName, birthDate, code }), req.body);
+    service.checkAccessCode(body.code);
     res.status(201).json(service.registerGuardian(body.firstName, body.birthDate));
   });
   r.get("/moi", (req, res) => res.json(service.guardianView(me(req))));

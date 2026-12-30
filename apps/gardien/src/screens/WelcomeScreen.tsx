@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { publicApi } from "../api";
+import { ApiError, publicApi } from "../api";
 import { BirthDateField, toIsoDate } from "../components/BirthDateField";
 import { Button, Group, Note, page, text } from "../components/ui";
 import { colors } from "../theme";
@@ -11,12 +11,20 @@ export function WelcomeScreen({ onRegistered }: { onRegistered: (token: string) 
   const [firstName, setFirstName] = useState("");
   const [birth, setBirth] = useState("");
   const [minAge, setMinAge] = useState<number | null>(null);
+  const [codeRequired, setCodeRequired] = useState(false);
+  const [code, setCode] = useState("");
   const birthDate = toIsoDate(birth);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    publicApi.minAge().then(setMinAge, () => undefined);
+    publicApi.status().then(
+      (s) => {
+        setMinAge(s.guardianMinAge);
+        setCodeRequired(s.codeRequired === true);
+      },
+      () => undefined,
+    );
   }, []);
 
   const register = async () => {
@@ -24,9 +32,11 @@ export function WelcomeScreen({ onRegistered }: { onRegistered: (token: string) 
     setBusy(true);
     setError(null);
     try {
-      const { token } = await publicApi.register(firstName.trim(), birthDate);
+      const { token } = await publicApi.register(firstName.trim(), birthDate, code.trim() || undefined);
       await onRegistered(token);
     } catch (e) {
+      // Le statut n'avait pas pu être lu à l'ouverture de l'écran.
+      if (e instanceof ApiError && e.reason === "code_invalide") setCodeRequired(true);
       setError(e instanceof Error ? e.message : String(e));
       setBusy(false);
     }
@@ -62,12 +72,28 @@ export function WelcomeScreen({ onRegistered }: { onRegistered: (token: string) 
         <Group padded>
           <BirthDateField value={birth} onChange={setBirth} minAge={minAge} />
         </Group>
+        {codeRequired && (
+          <Group padded>
+            <Text style={text.label}>Code d'essai</Text>
+            <TextInput
+              value={code}
+              onChangeText={setCode}
+              style={styles.input}
+              maxLength={200}
+              autoCapitalize="none"
+              autoCorrect={false}
+              accessibilityLabel="Code d'essai"
+              returnKeyType="done"
+            />
+            <Text style={text.small}>Les essais sont réservés aux personnes qui ont reçu ce code.</Text>
+          </Group>
+        )}
         <Note icon="shield-checkmark" color={colors.primary}>
           Un Gardien alerte le 17, accompagne et témoigne. Il ne poursuit et n'affronte jamais personne.
         </Note>
         {error && <Text style={text.error}>{error}</Text>}
         <View style={styles.flex} />
-        <Button title="Commencer" onPress={register} busy={busy} disabled={!firstName.trim() || !birthDate} />
+        <Button title="Commencer" onPress={register} busy={busy} disabled={!firstName.trim() || !birthDate || (codeRequired && !code.trim())} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

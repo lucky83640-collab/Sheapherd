@@ -8,6 +8,8 @@ export interface HelpAlert {
   createdAt: string;
   /** Personne n'a accepté depuis une minute. Ne dit pas s'il y avait un Gardien à portée. */
   noAnswer: boolean;
+  /** Un Gardien avait accepté, mais il a renoncé ou ne répond plus. Absent si le serveur est plus ancien que l'app. */
+  guardianLeft?: boolean;
   /**
    * Présent seulement si un Gardien a accepté et a été retenu.
    * Jamais sa position ni sa distance : seulement un temps d'arrivée en minutes.
@@ -25,7 +27,7 @@ export interface Fix {
   accuracy: number | null;
 }
 
-export type RefusalReason = "abonnement_requis" | "plainte_requise" | "limite_mensuelle";
+export type RefusalReason = "abonnement_requis" | "plainte_requise" | "limite_mensuelle" | "annulee" | "code_invalide";
 
 export interface SubscriptionState {
   active: boolean;
@@ -59,7 +61,8 @@ async function call<T>(path: string, token?: string, method = "GET", body?: obje
       body: body ? JSON.stringify(body) : undefined,
     });
     if (res.status === 204) return undefined as T;
-    const data = (await res.json()) as T & { error?: unknown; reason?: HelpError["reason"] };
+    // Un refus peut venir d'un intermédiaire, sans texte lisible : le code suffit.
+    const data = (await (res.ok ? res.json() : res.json().catch(() => ({})))) as T & { error?: unknown; reason?: HelpError["reason"] };
     if (!res.ok) throw new HelpError(res.status, typeof data.error === "string" ? data.error : `Erreur ${res.status}`, data.reason);
     return data;
   } catch (e) {
@@ -71,11 +74,15 @@ async function call<T>(path: string, token?: string, method = "GET", body?: obje
 }
 
 export const helpApi = {
-  status: () => call<{ alerts: "ferme" | "test"; maxMeters: number }>("/statut"),
-  register: (firstName: string) => call<{ token: string }>("/personnes", undefined, "POST", { firstName }),
+  status: () => call<{ alerts: "ferme" | "test"; maxMeters: number; codeRequired?: boolean }>("/statut"),
+  register: (firstName: string, code?: string) => call<{ token: string }>("/personnes", undefined, "POST", { firstName, code }),
   latest: (token: string) => call<{ alert: HelpAlert | null }>("/alertes/derniere", token).then((r) => r.alert),
-  /** Sans risque de doublon : le serveur renvoie l'alerte déjà en cours s'il y en a une. */
-  create: (token: string, here: Fix, firstName?: string) => call<HelpAlert>("/alertes", token, "POST", { ...here, firstName }),
+  /** Sans risque de doublon : le même numéro de demande ne crée qu'une alerte. */
+  create: (token: string, here: Fix, requestId: string, firstName?: string) =>
+    call<HelpAlert>("/alertes", token, "POST", { ...here, requestId, firstName }),
+  /** Annule une demande sans savoir si elle est arrivée. Renvoie la dernière alerte connue du serveur. */
+  cancelRequest: (token: string, requestId: string) =>
+    call<{ alert: HelpAlert | null }>("/alertes/annuler", token, "POST", { requestId }).then((r) => r.alert),
   subscription: (token: string) => call<SubscriptionState>("/abonnement", token),
   /** Abonnement d'essai, sans paiement. */
   subscribeTest: (token: string) => call<SubscriptionState>("/abonnement", token, "POST", { provider: "test" }),

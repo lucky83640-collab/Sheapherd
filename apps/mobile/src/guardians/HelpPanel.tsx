@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { colors, radius } from "../theme";
 import type { HelpAlertControl } from "./useHelpAlert";
 
@@ -9,17 +9,56 @@ type Tone = "neutral" | "warning" | "good";
 /** Alerte aux Gardiens dans l'espace SOS. Toujours sous les appels d'urgence, toujours marquée « TEST ». */
 export function HelpPanel({ help }: { help: HelpAlertControl }) {
   const [firstName, setFirstName] = useState("");
-  const { alert, situation, blocked } = help;
+  const { alert, situation, blocked, sending } = help;
   const guardian = alert?.guardian;
   const name = guardian?.firstName;
+  const left = alert?.guardianLeft === true;
 
-  // Fermé ou injoignable, et aucune alerte à suivre : rien à proposer.
-  if (!help.open && situation === "aucune") return null;
+  // Fermé, et aucune alerte à suivre : rien à proposer. Injoignable, en revanche, il faut le dire.
+  if ((help.availability === "ferme" || help.availability === "inconnu") && situation === "aucune" && !sending && !help.error) return null;
 
   const limited = blocked === "limite_mensuelle" || (help.subscription?.active && help.subscription.alert.reason === "limite_mensuelle");
+  // L'erreur s'affiche alors sous le bouton d'abonnement, à côté du champ concerné.
+  const subscribing = help.availability === "ouvert" && situation === "aucune" && !sending && !help.canLaunch;
+  const unreachable = help.availability === "injoignable" && (
+    <State tone="warning" title="Pas de connexion au serveur" text="L'alerte ne peut pas partir pour l'instant. Appelle le 17, ou écris au 114 par SMS." />
+  );
   let body: ReactNode;
-  if (situation === "aucune" && !help.subscription?.active) {
-    body = <Text style={styles.text}>Elle fait partie de l'abonnement. Active l'abonnement de test ci-dessous : il est gratuit.</Text>;
+  if (sending?.phase === "annulation") {
+    body = (
+      <>
+        <State
+          tone={sending.failures > 0 ? "warning" : "neutral"}
+          waiting
+          title="Annulation en cours…"
+          text={sending.failures > 0 ? "Pas de réponse du serveur. L'alerte est peut-être partie : on réessaie de l'annuler." : "On vérifie qu'aucune alerte n'est partie."}
+        />
+        <Action title="Relancer une alerte" onPress={() => help.launch(firstName)} />
+      </>
+    );
+  } else if (sending) {
+    body = (
+      <>
+        {sending.failures > 0 ? (
+          <State
+            tone="warning"
+            waiting
+            title="Alerte pas confirmée"
+            text="Pas de réponse du serveur : ne compte pas dessus et appelle le 17. On réessaie sans arrêt."
+          />
+        ) : (
+          <State
+            tone="neutral"
+            waiting
+            title={sending.phase === "position" ? "Recherche de ta position…" : "Envoi en cours…"}
+            text="L'alerte n'est pas encore partie. En danger, appelle le 17."
+          />
+        )}
+        <Action title="Annuler" onPress={help.cancelSending} />
+      </>
+    );
+  } else if (situation === "aucune" && !help.canLaunch) {
+    body = unreachable || <Text style={styles.text}>Elle fait partie de l'abonnement. Active l'abonnement de test ci-dessous : il est gratuit.</Text>;
   } else if (situation === "aucune" && limited) {
     body = (
       <>
@@ -34,8 +73,10 @@ export function HelpPanel({ help }: { help: HelpAlertControl }) {
   } else if (situation === "aucune") {
     body = (
       <>
+        {unreachable}
         <Text style={styles.text}>
-          Ta position approximative est envoyée aux Gardiens qui essaient l'app à moins de {help.maxMeters} m. Il se peut que personne ne réponde.
+          Ta position approximative est envoyée aux Gardiens qui essaient l'app à moins de {help.maxMeters} m. Celui qui vient reçoit ta position exacte,
+          même si ton écran est verrouillé, jusqu'à la fin de l'alerte. Il se peut que personne ne réponde.
         </Text>
         <TextInput
           style={styles.input}
@@ -46,13 +87,22 @@ export function HelpPanel({ help }: { help: HelpAlertControl }) {
           maxLength={40}
           accessibilityLabel="Ton prénom"
         />
-        <Action primary title={help.busy ? "Envoi en cours…" : "Lancer une alerte de test"} onPress={() => help.launch(firstName)} busy={help.busy} />
+        <Action primary title={unreachable ? "Essayer quand même" : "Lancer une alerte de test"} onPress={() => help.launch(firstName)} busy={help.busy} />
       </>
     );
   } else if (situation === "recherche") {
     body = (
       <>
-        <State tone="neutral" waiting title="Personne n'a encore accepté" text="Ton alerte est partie. N'attends pas une réponse : en danger, appelle le 17." />
+        <State
+          tone="neutral"
+          waiting
+          title={left ? "Le Gardien ne vient plus" : "Personne n'a encore accepté"}
+          text={
+            left
+              ? "On cherche quelqu'un d'autre. N'attends pas : en danger, appelle le 17."
+              : "Ton alerte est partie. N'attends pas une réponse : en danger, appelle le 17."
+          }
+        />
         <Action title="Arrêter l'alerte" onPress={help.stop} busy={help.busy} />
       </>
     );
@@ -61,7 +111,7 @@ export function HelpPanel({ help }: { help: HelpAlertControl }) {
       <>
         <State
           tone="warning"
-          title="Aucun Gardien n'a encore accepté"
+          title={left ? "Le Gardien ne vient plus" : "Aucun Gardien n'a encore accepté"}
           text={`Personne ne vient pour l'instant. En danger, appelle le 17 ou le 112. On cherche encore à moins de ${help.maxMeters} m.`}
         />
         <Action title="Arrêter l'alerte" onPress={help.stop} busy={help.busy} />
@@ -118,7 +168,12 @@ export function HelpPanel({ help }: { help: HelpAlertControl }) {
       </View>
       <Text style={styles.testNote}>C'est un essai, pas un vrai service de secours. En danger, appelle le 17.</Text>
       {body}
-      {help.error && <Text style={styles.error}>{help.error}</Text>}
+      {help.error && !subscribing && (
+        <Text style={styles.error} accessibilityLiveRegion="assertive">
+          {help.error} En danger, appelle le 17.
+        </Text>
+      )}
+      {help.fixInSettings && <Action title="Ouvrir les réglages" onPress={() => Linking.openSettings()} />}
     </View>
   );
 }
